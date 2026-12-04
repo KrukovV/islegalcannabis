@@ -1,3 +1,10 @@
+# 2026-11-22 cold paint and video zoom
+
+- [done] Retain accepted production 8d4f567f. Inspect the original Safari recording and record live production mobile/desktop zoom, details, popup and SEO.
+- [done] Review August immutable delivery, September direct GEO/one moveend and October first-render receipts. Split old 25 s observation using exact touch, network and callback timing; record real Chrome Metal comparison.
+- [done] Measure same-build WebKit ABBA for GEO priority and retaining parent tiles during rapid zoom. Keep current runtime after mixed GEO results and slower native tile variant.
+- [pending] Achieve repeatable approximately 2 s cold legal paint through a measured positive change that preserves details. Current observations vary.
+
 # 2026-11-21 article return and independent overlays
 
 - [done] Review paired 1s video samples and reproduce production delay and same-GEO popup restore.
@@ -6,7 +13,7 @@
 - [done] Live acceptance on 0707e959 retained both mobile native double-tap failures; browser overlays, article return, SEO crawl and desktop zoom passed.
 - [done] Restore native touch zoom in the local candidate; prove on WebKit and Chromium. Fix the late info marker and verify GPS against the live camera.
 - [done] Fresh 307 popup audit, unchanged 41/41 smoke and full canonical PASS on the touch candidate. Retain late TileJSON and glyph transfer evidence.
-- [in_progress] Bind the touch fix to preview, production SHA, native zoom, cold paint, popup/SEO proofs and the post-release canonical cycle.
+- [done] PR #31 released and verified at 8d4f567f. Native gestures 8/8, live crawl312/312, final article recheck4/4 and post-release canonical41/41. Earlier invalid input and intermittent SEO/transport failures remain in the receipts.
 
 # 2026-11-15 restored-marker data dependency
 
