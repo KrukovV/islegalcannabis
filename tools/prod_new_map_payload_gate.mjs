@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { redactVercelBypassSecret } from "./vercel_bypass.mjs";
+import { isCountriesPayload } from "./public-map-live-observation.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -32,7 +33,7 @@ async function readJson(filePath) {
 
 function countryEncoding(report) {
   const header = (report.response_headers || []).find((entry) => {
-    return String(entry.url || "").includes("/static/countries/countries.");
+    return isCountriesPayload(String(entry.url || ""));
   });
   return String(header?.content_encoding || header?.x_countries_encoding || "");
 }
@@ -90,7 +91,9 @@ function evaluate(report, baseline) {
   checkMax(failures, "LONG_TASK_COUNT", longTasks.count || 0, baseline.max_long_task_count);
   checkMax(failures, "LONG_TASK_TOTAL_MS", longTasks.total_ms || 0, baseline.max_long_task_total_ms);
   checkMax(failures, "LONG_TASK_MAX_MS", longTasks.max_ms || 0, baseline.max_long_task_max_ms);
-  if (trace.T7_first_fill_ms !== null && trace.T7_first_fill_ms !== undefined) {
+  if (baseline.max_first_fill_ms !== undefined && (trace.T7_first_fill_ms === null || trace.T7_first_fill_ms === undefined)) {
+    failures.push("FIRST_FILL_MS_MISSING");
+  } else if (trace.T7_first_fill_ms !== null && trace.T7_first_fill_ms !== undefined) {
     checkMax(failures, "FIRST_FILL_MS", trace.T7_first_fill_ms, baseline.max_first_fill_ms);
   }
 

@@ -6,10 +6,12 @@ import {
   redactVercelBypassSecret
 } from "./vercel_bypass.mjs";
 import { playwright } from "./playwright_runtime.mjs";
+import { isCountriesPayload, isUsStatesPayload, observePublicMap, PUBLIC_MAP_ORIGIN, PUBLIC_MAP_SURFACE } from "./public-map-live-observation.mjs";
 
 const repoRoot = process.cwd();
 
 const url = process.env.NEW_MAP_PERF_URL || "https://www.islegal.info/new-map";
+const publicProduction = new URL(url).origin === PUBLIC_MAP_ORIGIN;
 const label = process.env.NEW_MAP_PERF_LABEL || "prod";
 const reportsDir = process.env.NEW_MAP_PERF_OUT_DIR
   ? path.resolve(process.env.NEW_MAP_PERF_OUT_DIR)
@@ -43,10 +45,10 @@ function summarizeResources(resources, pageOrigin) {
   });
   const scriptResources = resources.filter((entry) => entry.initiatorType === "script");
   const countries = resources
-    .filter((entry) => entry.name.includes("/static/countries/countries."))
+    .filter((entry) => isCountriesPayload(entry.name))
     .at(-1) || null;
   const usStates = resources
-    .filter((entry) => entry.name.includes("/api/new-map/us-states"))
+    .filter((entry) => isUsStatesPayload(entry.name))
     .at(-1) || null;
   const cardIndex = resources
     .filter((entry) => entry.name.includes("/api/new-map/card-index"))
@@ -157,7 +159,7 @@ const context = await browser.newContext({
   isMobile: true,
   hasTouch: true,
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-  extraHTTPHeaders: vercelBypass
+  extraHTTPHeaders: vercelBypass && !publicProduction
     ? buildVercelBypassHeaders(vercelBypass, vercelBypassCookieMode)
     : undefined
 });
@@ -175,6 +177,7 @@ if (bypassSeed.enabled) {
 }
 
 const page = await context.newPage();
+if (publicProduction) await observePublicMap(page);
 await page.addInitScript(() => {
   const host = window;
   host.__ILC_LONG_TASKS__ = [];
@@ -198,7 +201,7 @@ await page.addInitScript(() => {
 const responseHeaders = [];
 page.on("response", async (response) => {
   const reqUrl = response.url();
-  if (!reqUrl.includes("/static/countries/countries.") && !reqUrl.includes("/api/new-map/us-states")) return;
+  if (!isCountriesPayload(reqUrl) && !isUsStatesPayload(reqUrl)) return;
   const headers = await response.allHeaders().catch(() => ({}));
   responseHeaders.push({
     url: safeUrlName(reqUrl),
@@ -213,12 +216,14 @@ page.on("response", async (response) => {
 
 const startedAt = Date.now();
 await page.goto(bypassSeed.url, { waitUntil: "domcontentloaded", timeout: 60000 });
-await page.waitForSelector('[data-testid="new-map-surface"][data-map-ready="1"]', { timeout: 45000 });
+const isPublicMap = publicProduction && page.url() === `${PUBLIC_MAP_ORIGIN}/`;
+const surface = isPublicMap ? PUBLIC_MAP_SURFACE : '[data-testid="new-map-surface"]';
+await page.waitForSelector(`${surface}[data-map-ready="1"]`, { timeout: 45000 });
 await page.waitForSelector(".maplibregl-canvas", { timeout: 15000 });
 await page.waitForFunction(() => {
-  const map = window.__NEW_MAP_DEBUG__?.map;
+  const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
   return Boolean(map && map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 100);
-}, { timeout: 60000 });
+}, undefined, { timeout: 60000 });
 await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => undefined);
 await page.waitForTimeout(settleMs);
 
@@ -245,7 +250,8 @@ const measured = await page.evaluate(() => {
     longTasks: host.__ILC_LONG_TASKS__ || [],
     longTaskUnsupported: Boolean(host.__ILC_LONG_TASK_UNSUPPORTED__),
     trace: host.__NEW_MAP_TRACE__ || null,
-    renderedCountries: host.__NEW_MAP_DEBUG__?.map?.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length || 0
+    publicFirstFillMs: host.__PROD_LIVE_PROBE_FIRST_FILL_MS__ ?? null,
+    renderedCountries: (host.__PROD_LIVE_PROBE_MAP__ || host.__NEW_MAP_DEBUG__?.map)?.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length || 0
   };
 });
 
@@ -255,6 +261,7 @@ await browser.close();
 const summary = summarizeResources(measured.resources, measured.origin);
 const longTasks = summarizeLongTasks(measured.longTasks);
 const traceSummary = summarizeTrace(measured.trace);
+if (isPublicMap) traceSummary.T7_first_fill_ms = measured.publicFirstFillMs;
 const payload = {
   generated_at: new Date().toISOString(),
   label,
@@ -291,7 +298,7 @@ if (comparePath) {
 const reportPath = path.join(reportsDir, `${label}.${browserName}.json`);
 await fs.writeFile(reportPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
 
-const countriesEncoding = responseHeaders.find((entry) => entry.url.includes("/static/countries/countries."))?.content_encoding || "-";
+const countriesEncoding = responseHeaders.find((entry) => isCountriesPayload(entry.url))?.content_encoding || "-";
 console.log([
   `NEW_MAP_PAYLOAD label=${label}`,
   `url=${redactVercelBypassSecret(safeUrlName(bypassSeed.url), vercelBypass)}`,

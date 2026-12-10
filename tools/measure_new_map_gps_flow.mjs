@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { buildVercelBypassHeaders, redactVercelBypassSecret } from "./vercel_bypass.mjs";
 import { playwright } from "./playwright_runtime.mjs";
+import { observePublicMap, PUBLIC_MAP_ORIGIN, PUBLIC_MAP_SURFACE } from "./public-map-live-observation.mjs";
 
 const repoRoot = process.cwd();
 
@@ -11,6 +12,7 @@ const outDir = process.env.NEW_MAP_GPS_OUT_DIR
   ? path.resolve(process.env.NEW_MAP_GPS_OUT_DIR)
   : path.join(repoRoot, "Reports", "new-map-gps");
 const browserName = process.env.NEW_MAP_GPS_BROWSER || "webkit";
+const mobile = process.env.NEW_MAP_GPS_MOBILE === "1";
 const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 const latitude = Number(process.env.NEW_MAP_GPS_LAT || 50.0755);
 const longitude = Number(process.env.NEW_MAP_GPS_LNG || 14.4378);
@@ -25,7 +27,7 @@ const maxCenterDistance = Number(process.env.NEW_MAP_GPS_MAX_CENTER_DISTANCE || 
 const minCityLabels = Number(process.env.NEW_MAP_GPS_MIN_CITY_LABELS || 3);
 const minZoomOutCountries = Number(process.env.NEW_MAP_GPS_MIN_ZOOM_OUT_COUNTRIES || 100);
 const maxConsoleErrors = Number(process.env.NEW_MAP_GPS_MAX_CONSOLE_ERRORS || 1);
-const staleGpsSeedEnabled = process.env.NEW_MAP_GPS_SEED_STALE === "1";
+const staleGpsSeedEnabled = gateMode || process.env.NEW_MAP_GPS_SEED_STALE === "1";
 const staleGpsSeed = {
   lat: Number(process.env.NEW_MAP_GPS_STALE_LAT || 48.8566),
   lng: Number(process.env.NEW_MAP_GPS_STALE_LNG || 2.3522),
@@ -85,6 +87,14 @@ async function waitFor(page, fn, timeout = timeoutMs) {
   return page.waitForFunction(fn, undefined, { timeout });
 }
 
+async function waitForViewportTiles(page) {
+  await waitFor(page, () => {
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
+    return Boolean(map?.areTilesLoaded() && map.getLayer("legal-fill") &&
+      map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 0);
+  }, 8000);
+}
+
 async function screenshot(page, name) {
   const filePath = path.join(outDir, `${label}.${name}.${browserName}.png`);
   await page.screenshot({ path: filePath, fullPage: false }).catch(() => undefined);
@@ -94,7 +104,7 @@ async function screenshot(page, name) {
 
 async function getMapState(page) {
   return page.evaluate(() => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     if (!map) return null;
     const center = map.getCenter?.();
     return {
@@ -115,7 +125,7 @@ async function getMapState(page) {
 
 async function getDockState(page) {
   return page.evaluate(() => {
-    const dock = document.querySelector('[data-testid="new-map-ai-dock"]');
+    const dock = document.querySelector('[data-testid="public-map-gps"], [data-testid="new-map-ai-dock"]');
     return {
       locationSource: dock?.getAttribute("data-location-source") || null,
       gpsStatus: dock?.getAttribute("data-gps-status") || null,
@@ -126,7 +136,7 @@ async function getDockState(page) {
 
 async function getHoverState(page) {
   return page.evaluate(() => ({
-    hoveredId: window.__NEW_MAP_DEBUG__?.hoveredId ?? null,
+    hoveredId: document.querySelector(".maplibregl-canvas")?.dataset.truthMapHoveredGeo || window.__NEW_MAP_DEBUG__?.hoveredId || null,
     popupVisible: Boolean(document.querySelector('[data-testid="new-map-country-popup"]')),
     cursor: getComputedStyle(document.querySelector(".maplibregl-canvas") || document.body).cursor
   }));
@@ -145,7 +155,7 @@ function markerMatches(state, lng, lat) {
 
 async function countLabels(page, pattern) {
   return page.evaluate((rawPattern) => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     if (!map || typeof map.queryRenderedFeatures !== "function") return -1;
     const re = new RegExp(rawPattern, "i");
     const layers = (map.getStyle?.().layers || [])
@@ -169,7 +179,7 @@ async function countLabels(page, pattern) {
 
 async function countRenderedCountries(page) {
   return page.evaluate(() => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     if (!map || typeof map.queryRenderedFeatures !== "function") return -1;
     try {
       return map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length;
@@ -182,7 +192,7 @@ async function countRenderedCountries(page) {
 async function waitForMapCenter(page, targetLng, targetLat, tolerance = 0.25, timeout = 20000) {
   await page.waitForFunction(
     ({ lng, lat, allowedDelta }) => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       const center = map?.getCenter?.();
       return Boolean(
         center &&
@@ -224,7 +234,7 @@ async function measureLabels(page, pattern, minLabels, timeout = 15000, settleMs
 
 async function findCountryFeaturePoint(page, iso) {
   return page.evaluate((targetIso) => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     if (!map || typeof map.queryRenderedFeatures !== "function") return null;
     const rect = map.getCanvas().getBoundingClientRect();
     for (let y = 40; y < rect.height - 40; y += 16) {
@@ -276,10 +286,12 @@ async function run() {
   });
 
   const parsed = new URL(url);
+  const publicProduction = parsed.origin === PUBLIC_MAP_ORIGIN;
   const contextOptions = {
     geolocation: { latitude, longitude },
     permissions: ["geolocation"],
-    ...(secret
+    ...(mobile ? { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : {}),
+    ...(secret && !publicProduction
       ? { extraHTTPHeaders: buildVercelBypassHeaders(secret, "samesitenone") }
       : {})
   };
@@ -298,6 +310,15 @@ async function run() {
   await context.grantPermissions(["geolocation"], { origin: parsed.origin }).catch(() => undefined);
 
   const page = await context.newPage();
+  await observePublicMap(page);
+  await page.addInitScript(() => {
+    const getPosition = Geolocation.prototype.getCurrentPosition;
+    window.__GPS_PROBE_CALL_COUNT__ = 0;
+    Geolocation.prototype.getCurrentPosition = function (...args) {
+      window.__GPS_PROBE_CALL_COUNT__ += 1;
+      return getPosition.apply(this, args);
+    };
+  });
   if (staleGpsSeedEnabled) {
     await page.addInitScript((savedGeo) => {
       if (window.sessionStorage.getItem("new-map-gps-stale-seeded") === "1") return;
@@ -309,15 +330,20 @@ async function run() {
   const consoleWarnings = [];
   const pageErrors = [];
   const resourceErrors = [];
+  const teardownResourceErrors = [];
   const requests = [];
+  let collecting = true;
   page.on("console", (msg) => {
+    if (!collecting) return;
     const text = msg.text().slice(0, 240);
     if (msg.type() === "error") consoleErrors.push(text);
     if (msg.type() === "warning") consoleWarnings.push(text);
   });
-  page.on("pageerror", (error) => pageErrors.push(compactError(error)));
+  page.on("pageerror", (error) => {
+    if (collecting) pageErrors.push(compactError(error));
+  });
   page.on("requestfailed", (request) => {
-    resourceErrors.push({
+    (collecting ? resourceErrors : teardownResourceErrors).push({
       phase: "requestfailed",
       url: sanitize(request.url()),
       status: 0,
@@ -328,7 +354,7 @@ async function run() {
   page.on("response", (response) => {
     if (response.status() < 400) return;
     const request = response.request();
-    resourceErrors.push({
+    (collecting ? resourceErrors : teardownResourceErrors).push({
       phase: "response",
       url: sanitize(response.url()),
       status: response.status(),
@@ -354,71 +380,97 @@ async function run() {
   };
 
   try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
     mark("domcontentloaded_ms");
-    await waitFor(page, () => document.querySelector('[data-testid="new-map-root"]'));
+    const isPublicMap = new URL(page.url()).pathname === "/";
+    if (parsed.pathname === "/new-map" && isPublicMap) {
+      const redirect = response?.request().redirectedFrom();
+      marks.redirect = { from: redirect?.url(), to: page.url(), status: (await redirect?.response())?.status() };
+      if (marks.redirect.from !== url || new URL(page.url()).origin !== parsed.origin || marks.redirect.status !== 308) {
+        throw new Error("PUBLIC_MAP_REDIRECT_MISMATCH");
+      }
+    } else if (publicProduction) {
+      throw new Error("PUBLIC_MAP_LEGACY_ENTRY_DID_NOT_REDIRECT");
+    }
+    const root = isPublicMap ? '[data-testid="public-map-root"]' : '[data-testid="new-map-root"]';
+    const surface = isPublicMap ? PUBLIC_MAP_SURFACE : '[data-testid="new-map-surface"]';
+    await page.locator(root).waitFor({ timeout: timeoutMs });
     mark("root_ms");
-    await waitFor(page, () => document.querySelector('[data-testid="new-map-surface"]')?.getAttribute("data-map-ready") === "1");
+    await page.locator(`${surface}[data-map-ready="1"]`).waitFor({ timeout: timeoutMs });
     mark("map_ready_ms");
     await waitFor(page, () => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       return Boolean(map && map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 0);
     });
     mark("countries_painted_ms");
+    if (staleGpsSeedEnabled) {
+      await page.waitForFunction((expected) => document.querySelector('[data-user-marker="1"]')?.getAttribute("data-user-marker-position") === expected, `${staleGpsSeed.lng},${staleGpsSeed.lat}`, { timeout: maxPersistedMs });
+    }
+    await waitForViewportTiles(page);
     marks.initial = await getMapState(page);
     marks.initial_screenshot = await screenshot(page, "initial");
 
-    const gpsButton = page.getByRole("button", { name: /GPS/i });
-    await gpsButton.click({ timeout: 10000 });
+    const gpsButton = isPublicMap ? page.getByRole("button", { name: "GPS", exact: true }) : page.getByRole("button", { name: /GPS/i });
+    const pressGps = () => mobile ? gpsButton.tap({ timeout: 10000 }) : gpsButton.click({ timeout: 10000 });
+    const gpsCalls = () => page.evaluate(() => window.__GPS_PROBE_CALL_COUNT__);
+    marks.gps_calls_before = await gpsCalls();
+    await pressGps();
     mark("gps_click_ms");
-    await waitFor(page, () => {
+    await page.waitForFunction(({ lng, lat }) => {
       const marker = document.querySelector('[data-user-marker="1"]')?.getAttribute("data-user-marker-position");
       if (!marker) return false;
       const parsedMarker = marker.split(",").map(Number);
-      return Math.abs(parsedMarker[0] - 14.4378) < 0.0001 && Math.abs(parsedMarker[1] - 50.0755) < 0.0001;
-    }, 20000);
+      return Math.abs(parsedMarker[0] - lng) < 0.0001 && Math.abs(parsedMarker[1] - lat) < 0.0001;
+    }, { lng: longitude, lat: latitude }, { timeout: 20000 });
     mark("gps_marker_ms");
     await waitForMapCenter(page, longitude, latitude);
     mark("gps_center_ms");
+    marks.gps_calls_after_first = await gpsCalls();
     marks.after_gps = await getMapState(page);
     marks.after_gps_ui = await getDockState(page);
     marks.after_gps_screenshot = await screenshot(page, "after-gps");
 
     await page.evaluate(() => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       map?.jumpTo?.({ center: [-100, 35], zoom: 2.1 });
     });
-    await page.waitForTimeout(250);
+    await waitForViewportTiles(page);
+    mark("manual_pan_tiles_ready_ms");
     marks.after_manual_pan = await getMapState(page);
-    await gpsButton.click({ timeout: 10000 });
+    await pressGps();
     mark("gps_reclick_ms");
     await waitForMapCenter(page, longitude, latitude);
     mark("gps_recenter_ms");
+    marks.gps_calls_after_second = await gpsCalls();
     marks.after_recenter = await getMapState(page);
     marks.after_recenter_ui = await getDockState(page);
+    await waitForViewportTiles(page);
+    mark("gps_recenter_tiles_ready_ms");
     marks.after_recenter_screenshot = await screenshot(page, "after-recenter");
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: timeoutMs });
     mark("reload_domcontentloaded_ms");
-    await waitFor(page, () => document.querySelector('[data-testid="new-map-surface"]')?.getAttribute("data-map-ready") === "1");
-    await waitFor(page, () => document.querySelector('[data-user-marker="1"]')?.getAttribute("data-user-marker-position") === "14.4378,50.0755");
+    await page.locator(`${surface}[data-map-ready="1"]`).waitFor({ timeout: timeoutMs });
+    await page.waitForFunction((expected) => document.querySelector('[data-user-marker="1"]')?.getAttribute("data-user-marker-position") === expected, `${longitude},${latitude}`, { timeout: timeoutMs });
     await waitForMapCenter(page, longitude, latitude);
     mark("persisted_marker_ms");
     marks.after_reload = await getMapState(page);
 
     await page.evaluate(() => {
-      window.__NEW_MAP_DEBUG__?.map?.jumpTo({ center: [2.3522, 46.8], zoom: 3.4 });
+      (window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map)?.jumpTo({ center: [2.3522, 46.8], zoom: 3.4 });
     });
     await page.waitForTimeout(350);
     await waitFor(page, () => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       return Boolean(map && map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 0);
     }, 10000);
-    marks.hover = await hoverCountry(page, "FR");
-    marks.hover_screenshot = await screenshot(page, "hover");
+    if (!mobile) {
+      marks.hover = await hoverCountry(page, "FR");
+      marks.hover_screenshot = await screenshot(page, "hover");
+    }
 
     await page.evaluate(() => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       map?.jumpTo?.({ center: [14.4378, 50.0755], zoom: 8.2 });
     });
     const zoomInCityLabels = await measureLabels(page, "place_city|place_town|place_villages|place_hamlet|place_suburbs?", 3);
@@ -432,13 +484,20 @@ async function run() {
       screenshot: await screenshot(page, "zoom-in")
     };
 
+    // Use the established country-label band before verifying the world-scale fill.
     await page.evaluate(() => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
-      map?.jumpTo?.({ center: [10, 30], zoom: 1.7 });
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
+      map?.jumpTo?.({ center: [10, 50], zoom: 3.4 });
     });
     const zoomOutCountryLabels = await measureLabels(page, "country|admin_0|place_country", 2, 8000, 1500);
+    await page.evaluate(() => {
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
+      map?.jumpTo?.({ center: [10, 30], zoom: 1.7 });
+    });
+    await waitForViewportTiles(page);
     marks.zoom_out = {
       state: await getMapState(page),
+      country_label_zoom: 3.4,
       country_labels: zoomOutCountryLabels.max_count,
       country_label_final_count: zoomOutCountryLabels.final_count,
       country_label_first_ms: zoomOutCountryLabels.first_ms,
@@ -451,6 +510,7 @@ async function run() {
     failures.push(compactError(error));
     marks.failure_screenshot = await screenshot(page, "failure");
   } finally {
+    collecting = false;
     await context.close();
     await browser.close();
   }
@@ -498,9 +558,16 @@ async function run() {
     pushIf(gateFailures, metric.persisted_center_distance_deg !== null && metric.persisted_center_distance_deg <= maxCenterDistance, "GPS_PERSIST_CENTER_OFF");
     pushIf(gateFailures, finalStorage?.source === "gps", "GPS_STORAGE_SOURCE_BAD");
     pushIf(gateFailures, marks.after_gps_ui?.locationSource === "gps", "GPS_UI_SOURCE_BAD");
-    pushIf(gateFailures, marks.hover?.hoveredId === "FR" && marks.hover?.cursor === "pointer", "HOVER_BAD");
+    pushIf(gateFailures, marks.gps_calls_before === 0, "GPS_REQUESTED_BEFORE_CLICK");
+    pushIf(gateFailures, marks.gps_calls_after_first > marks.gps_calls_before && marks.gps_calls_after_second > marks.gps_calls_after_first, "GPS_BROWSER_NOT_REFRESHED");
+    pushIf(gateFailures, distanceDegrees(marks.after_manual_pan) > 30, "PAN_DID_NOT_MOVE");
+    if (!mobile) pushIf(gateFailures, marks.hover?.hoveredId === "FR" && marks.hover?.cursor === "pointer", "HOVER_BAD");
     pushIf(gateFailures, metric.zoom_in_city_labels !== null && metric.zoom_in_city_labels >= minCityLabels, "ZOOM_IN_CITY_LABELS_LOW");
     pushIf(gateFailures, metric.zoom_out_rendered_countries !== null && metric.zoom_out_rendered_countries >= minZoomOutCountries, "ZOOM_OUT_COUNTRIES_LOW");
+    pushIf(gateFailures, marks.zoom_out?.country_labels >= 2, "ZOOM_OUT_COUNTRY_LABELS_LOW");
+    const screenshots = [marks.after_gps_screenshot, marks.after_recenter_screenshot, marks.zoom_in?.screenshot, marks.zoom_out?.screenshot];
+    if (!mobile) screenshots.push(marks.hover_screenshot);
+    pushIf(gateFailures, screenshots.every((shot) => shot?.bytes >= 4000), "SCREENSHOTS_MISSING");
     if (staleGpsSeedEnabled) {
       pushIf(gateFailures, metric.stale_saved_gps_loaded === 1, "STALE_GPS_SEED_NOT_LOADED");
       pushIf(gateFailures, metric.stale_saved_gps_refreshed === 1, "STALE_GPS_NOT_REFRESHED");
@@ -517,6 +584,8 @@ async function run() {
     label,
     url: sanitize(url),
     browser: browserName,
+    mobile,
+    teardown_resource_errors: teardownResourceErrors,
     cold_run: true,
     geolocation: { latitude, longitude },
     ok,

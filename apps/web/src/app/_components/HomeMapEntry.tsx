@@ -5,10 +5,15 @@ import dynamic from "next/dynamic";
 import { isLocalAuditHost } from "@/lib/privateAuditHost";
 import { readHomeMapParams } from "@/lib/homeMapParams";
 import { useBrowserUrl } from "@/lib/useBrowserUrl";
-import TruthMapRoot from "@/truth-map/TruthMapRoot";
+import TruthMapRoot, { useTruthMapAuditContext } from "@/truth-map/TruthMapRoot";
 
 const LocalPublicMapRoot = dynamic(() => import("./LocalPublicMapRoot"), { ssr: false });
+const PublicMapGps = dynamic(() => import("./PublicMapGps"), { ssr: false });
 type Props = Pick<ComponentProps<typeof TruthMapRoot>, "countriesUrl" | "usStatesUrl" | "visibleStamp" | "runtimeIdentity">;
+
+function PublicMapGpsAfterPaint({ restoreCamera }: { restoreCamera: boolean }) {
+  return useTruthMapAuditContext().mapReady ? <PublicMapGps restoreCamera={restoreCamera} /> : null;
+}
 
 export default function HomeMapEntry(props: Props) {
   const href = useBrowserUrl();
@@ -19,5 +24,10 @@ export default function HomeMapEntry(props: Props) {
   const mapProps = { ...props, ...readHomeMapParams(url) };
   return isLocalAuditHost(url.hostname)
     ? <LocalPublicMapRoot {...mapProps} />
-    : <TruthMapRoot {...mapProps} presentation="public" showPublicMapNotice={false} />;
+    : <TruthMapRoot
+        {...mapProps}
+        presentation="public"
+        showPublicMapNotice={false}
+        publicLocalDock={<PublicMapGpsAfterPaint restoreCamera={!mapProps.initialMapView && !mapProps.initialGeoCode} />}
+      />;
 }

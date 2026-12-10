@@ -9,6 +9,7 @@ import {
   redactVercelBypassSecret
 } from "./vercel_bypass.mjs";
 import { playwright } from "./playwright_runtime.mjs";
+import { observePublicMap, PUBLIC_MAP_ORIGIN, PUBLIC_MAP_SURFACE } from "./public-map-live-observation.mjs";
 
 const repoRoot = process.cwd();
 
@@ -17,6 +18,7 @@ const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 const reportsDir = path.join(repoRoot, "Reports", "vercel-bypass-live");
 const browserName = process.env.VERCEL_BYPASS_BROWSER || "chromium";
 const appReadyTimeoutMs = Number(process.env.VERCEL_BYPASS_APP_READY_TIMEOUT_MS || 25000);
+const publicMapTitle = "Cannabis Legality Map — Laws by Country and U.S. State";
 
 function sanitize(value) {
   return redactVercelBypassSecret(value, secret);
@@ -30,7 +32,7 @@ function cookieNameFromSetCookie(value) {
   return String(value || "").split(";", 1)[0].split("=", 1)[0].trim();
 }
 
-async function waitForAppEvidence(page, startedAt) {
+async function waitForAppEvidence(page, startedAt, { root, surface, publicMap }) {
   const waits = {
     root: false,
     mapSurface: false,
@@ -51,19 +53,22 @@ async function waitForAppEvidence(page, startedAt) {
   };
 
   await Promise.all([
-    page.waitForSelector('[data-testid="new-map-root"]', {
+    page.waitForSelector(root, {
       timeout: appReadyTimeoutMs
     }).then(() => {
       waits.root = mark("root_ms");
     }).catch(() => undefined),
-    page.waitForSelector('[data-testid="new-map-surface"]', {
+    page.waitForSelector(surface, {
       timeout: 15000
     }).then(() => {
       waits.mapSurface = mark("map_surface_ms");
     }).catch(() => undefined),
-    page.waitForFunction(() => {
-      return document.querySelector('[data-testid="new-map-surface"]')?.getAttribute("data-map-ready") === "1";
-    }, undefined, { timeout: 15000 }).then(() => {
+    page.waitForFunction(({ surface, publicMap }) => {
+      if (document.querySelector(surface)?.getAttribute("data-map-ready") !== "1") return false;
+      if (!publicMap) return true;
+      const map = window.__PROD_LIVE_PROBE_MAP__;
+      return Boolean(map?.getLayer("legal-fill") && map.queryRenderedFeatures({ layers: ["legal-fill"] }).length);
+    }, { surface, publicMap }, { timeout: 15000 }).then(() => {
       waits.mapReady = mark("map_ready_ms");
     }).catch(() => undefined),
     page.waitForSelector(".maplibregl-canvas", {
@@ -73,7 +78,7 @@ async function waitForAppEvidence(page, startedAt) {
     }).catch(() => undefined),
     page.waitForFunction(() => {
       const host = window;
-      const map = host.__NEW_MAP_DEBUG__?.map;
+      const map = host.__PROD_LIVE_PROBE_MAP__ || host.__NEW_MAP_DEBUG__?.map;
       if (!map || typeof map.queryRenderedFeatures !== "function") return false;
       try {
         return map.queryRenderedFeatures({ layers: ["legal-fill"] }).length > 0;
@@ -113,13 +118,18 @@ async function responseEvidence(response) {
 }
 
 async function inspectPage(page, methodName, startedAt, navigationResponse) {
-  const evidence = await waitForAppEvidence(page, startedAt);
+  const url = new URL(page.url());
+  const publicMap = url.origin === PUBLIC_MAP_ORIGIN && url.pathname === "/";
+  const root = publicMap ? '[data-testid="public-map-root"]' : '[data-testid="new-map-root"]';
+  const surface = publicMap ? PUBLIC_MAP_SURFACE : '[data-testid="new-map-surface"]';
+  const expectedTitle = publicMap ? publicMapTitle : "Is cannabis legal?";
+  const evidence = await waitForAppEvidence(page, startedAt, { root, surface, publicMap });
   const navigation = await responseEvidence(navigationResponse);
   const { waits, timings } = evidence;
   const title = await page.title().catch(() => "");
   const bodyText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
-  const hasNewMapRoot = await page.locator('[data-testid="new-map-root"]').count().catch(() => 0);
-  const hasMapSurface = await page.locator('[data-testid="new-map-surface"]').count().catch(() => 0);
+  const hasNewMapRoot = await page.locator(root).count().catch(() => 0);
+  const hasMapSurface = await page.locator(surface).count().catch(() => 0);
   const hasCanvas = await page.locator(".maplibregl-canvas").count().catch(() => 0);
   const screenshotPath = path.join(reportsDir, `${methodName}.png`);
   await page.screenshot({
@@ -133,11 +143,11 @@ async function inspectPage(page, methodName, startedAt, navigationResponse) {
   const elapsedMs = Date.now() - startedAt;
   return {
     method: methodName,
-    ok: title === "Is cannabis legal?" && !hasBlock && hasNewMapRoot > 0 && hasMapSurface > 0 && hasCanvas > 0,
+    ok: title === expectedTitle && !hasBlock && hasNewMapRoot > 0 && hasMapSurface > 0 && hasCanvas > 0,
     title,
     url: sanitize(page.url()),
     has_access_block: hasBlock,
-    has_app_title: /Is cannabis legal\?/i.test(`${title}\n${bodyText}`),
+    has_app_title: title === expectedTitle,
     has_new_map_root: hasNewMapRoot > 0,
     has_map_surface: hasMapSurface > 0,
     has_map_ready: waits.mapReady,
@@ -157,7 +167,10 @@ async function inspectPage(page, methodName, startedAt, navigationResponse) {
 }
 
 async function runApiCookieSeed(browser) {
-  const context = await browser.newContext({
+  const publicProduction = new URL(targetUrl).origin === PUBLIC_MAP_ORIGIN;
+  // Keep Vercel credentials on the seed request for the public host. A context
+  // header would also reach the external basemap and glyph endpoints.
+  const context = await browser.newContext(publicProduction ? {} : {
     extraHTTPHeaders: buildVercelBypassHeaders(secret, "true")
   });
   const seedStartedAt = Date.now();
@@ -201,6 +214,7 @@ async function runApiCookieSeed(browser) {
   };
 
   const page = await context.newPage();
+  if (publicProduction) await observePublicMap(page);
   const navigationResponse = await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
   const result = await inspectPage(page, "method2_api_cookie_seed", seedStartedAt, navigationResponse);
   await context.close();
@@ -208,7 +222,7 @@ async function runApiCookieSeed(browser) {
     ...result,
     ...seedEvidence,
     challenge_detected: seedChallengeDetected || result.has_access_block,
-    access_mode: cookieDetected ? "seed_cookie" : "header_bypass_cookie_diagnostic"
+    access_mode: cookieDetected ? "seed_cookie" : publicProduction ? "public_navigation" : "header_bypass_cookie_diagnostic"
   };
 }
 

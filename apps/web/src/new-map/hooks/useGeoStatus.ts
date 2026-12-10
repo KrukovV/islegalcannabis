@@ -100,12 +100,12 @@ function readBrowserPosition(options: PositionOptions) {
   });
 }
 
-async function acquireBrowserPosition() {
+async function acquireBrowserPosition(maximumAge: number) {
   try {
     return await readBrowserPosition({
       enableHighAccuracy: false,
       timeout: 15_000,
-      maximumAge: 60_000
+      maximumAge
     });
   } catch (firstError) {
     try {
@@ -137,7 +137,7 @@ function extractGeolocationCode(error: unknown): number | undefined {
   return undefined;
 }
 
-export function useGeoStatus() {
+export function useGeoStatus({ maximumAge = 60_000, reverseLookup = true } = {}) {
   const [geoStatus, setGeoStatus] = useState<GeoStatus>({ status: "unknown" });
   const [currentGeo, setCurrentGeo] = useState<CurrentGeo>(null);
   const [geoReady, setGeoReady] = useState(false);
@@ -230,7 +230,7 @@ export function useGeoStatus() {
 
     setGeoStatus({ status: "resolving" });
     try {
-      const position = await acquireBrowserPosition();
+      const position = await acquireBrowserPosition(maximumAge);
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
       setGeo((prev) => ({
@@ -244,6 +244,7 @@ export function useGeoStatus() {
         status: "unknown",
         message: "GPS: current position"
       });
+      if (!reverseLookup) return;
       try {
         const response = await fetch("/api/geo/resolve", {
           method: "POST",
@@ -295,7 +296,7 @@ export function useGeoStatus() {
       }
       setGeoStatus({ status: "unknown" });
     }
-  }, [currentGeo?.source, handleGeoFailure, setGeo]);
+  }, [currentGeo?.source, handleGeoFailure, maximumAge, reverseLookup, setGeo]);
 
   return { geoStatus, retry: requestGeo, currentGeo, refreshIpGeo, ipStatus, geoReady };
 }

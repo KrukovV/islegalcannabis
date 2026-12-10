@@ -4,7 +4,8 @@
   "required_methods": [
     "method2_api_cookie_seed"
   ],
-  "required_title": "Is cannabis legal?",
+  "required_title": "Cannabis Legality Map — Laws by Country and U.S. State",
+  "required_final_url": "https://www.islegal.info/",
   "require_no_access_block": true,
   "require_new_map_root": true,
   "require_map_surface": true,

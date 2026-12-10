@@ -103,6 +103,12 @@ echo "NODE_BIN=${NODE_BIN}"
 NODE_VERSION="$(${NODE_BIN} -v 2>/dev/null || echo unknown)"
 export NODE_VERSION
 echo "NODE_VERSION=${NODE_VERSION}"
+TMPDIR="$("${NODE_BIN}" --input-type=module -e '
+  import { projectArtifactPath } from "./tools/runtime/artifact_paths.cjs";
+  process.stdout.write(projectArtifactPath(".checkpoints/tmp"));
+')"
+mkdir -p "${TMPDIR}"
+export TMPDIR
 CURRENT_STEP="bootstrap"
 CURRENT_CMD="bootstrap"
 
@@ -312,7 +318,7 @@ filter_summary_lines_inplace() {
   local filtered=()
   local line=""
   local tmp_file
-  tmp_file=$(mktemp)
+  tmp_file=$(mktemp "${TMPDIR}/pass-cycle.XXXXXXXXXX")
   printf "%s\n" "${SUMMARY_LINES[@]}" | awk -v re="$regex" '$0 ~ re' > "${tmp_file}"
   while IFS= read -r line; do
     filtered+=("${line}")
@@ -410,6 +416,7 @@ run_mandatory_tail() {
   local prod_reason="OK"
   local prod_output=""
   local prod_log_output=""
+  local prod_retry_rc=0
   local payload_rc=0
   local payload_reason="OK"
   local payload_output=""
@@ -422,6 +429,7 @@ run_mandatory_tail() {
   local gps_rc=0
   local gps_reason="OK"
   local gps_output=""
+  local gps_retry_rc=0
   local post_rc=0
   local hub_rc=0
   local post_reason="OK"
@@ -435,8 +443,9 @@ run_mandatory_tail() {
     : > "${PROD_GPS_GATE_LOG}"
     append_ci_line "PROD_GATES_LOCAL_SKIP=1 reason=SECRET_MISSING required=0"
   else
-    prod_output=$(${NODE_BIN} "${ROOT}/tools/prod_live_quality_gate.mjs" 2>&1)
-    prod_rc=$?
+    # Capture each expected failure without entering the global ERR reporter
+    # from the command substitution and running the live gates again.
+    prod_output=$(${NODE_BIN} "${ROOT}/tools/prod_live_quality_gate.mjs" 2>&1 || exit $?) || prod_rc=$?
     prod_log_output="${prod_output}"
     if [ "${prod_rc}" -ne 0 ]; then
       prod_reason="RC_${prod_rc}"
@@ -450,8 +459,7 @@ run_mandatory_tail() {
       prod_retry_delay_ms="${PROD_LIVE_RETRY_DELAY_MS:-45000}"
       prod_retry_delay_s=$(( (prod_retry_delay_ms + 999) / 1000 ))
       sleep "${prod_retry_delay_s}"
-      prod_retry_output=$(${NODE_BIN} "${ROOT}/tools/prod_live_quality_gate.mjs" 2>&1)
-      prod_retry_rc=$?
+      prod_retry_output=$(${NODE_BIN} "${ROOT}/tools/prod_live_quality_gate.mjs" 2>&1 || exit $?) || prod_retry_rc=$?
       prod_retry_line="PROD_LIVE_RETRY attempt=2 reason=ACCESS_BLOCK delay_ms=${prod_retry_delay_ms}"
       prod_log_output="${prod_output}"$'\n'"${prod_retry_line}"$'\n'"${prod_retry_output}"
       prod_output="${prod_retry_line}"$'\n'"${prod_retry_output}"
@@ -475,8 +483,7 @@ run_mandatory_tail() {
         printf "%s\n" "${prod_output}" >> "${ROOT}/ci-final.txt"
       fi
     fi
-    payload_output=$(${NODE_BIN} "${ROOT}/tools/prod_new_map_payload_gate.mjs" 2>&1)
-    payload_rc=$?
+    payload_output=$(${NODE_BIN} "${ROOT}/tools/prod_new_map_payload_gate.mjs" 2>&1 || exit $?) || payload_rc=$?
     printf "%s\n" "${payload_output}" > "${PROD_PAYLOAD_GATE_LOG}"
     if [ "${payload_rc}" -ne 0 ]; then
       payload_reason="RC_${payload_rc}"
@@ -494,8 +501,7 @@ run_mandatory_tail() {
         printf "%s\n" "${payload_output}" >> "${ROOT}/ci-final.txt"
       fi
     fi
-    js_city_output=$(${NODE_BIN} "${ROOT}/tools/prod_new_map_js_city_gate.mjs" 2>&1)
-    js_city_rc=$?
+    js_city_output=$(${NODE_BIN} "${ROOT}/tools/prod_new_map_js_city_gate.mjs" 2>&1 || exit $?) || js_city_rc=$?
     printf "%s\n" "${js_city_output}" > "${PROD_JS_CITY_GATE_LOG}"
     if [ "${js_city_rc}" -ne 0 ]; then
       js_city_reason="RC_${js_city_rc}"
@@ -513,8 +519,7 @@ run_mandatory_tail() {
         printf "%s\n" "${js_city_output}" >> "${ROOT}/ci-final.txt"
       fi
     fi
-    first_click_output=$(PROD_FIRST_CLICK_MODE="${PROD_FIRST_CLICK_MODE:-mouse}" PROD_FIRST_CLICK_MAX_TRACE_MS="${PROD_FIRST_CLICK_MAX_TRACE_MS:-500}" ${NODE_BIN} "${ROOT}/tools/prod_new_map_first_click_gate.mjs" 2>&1)
-    first_click_rc=$?
+    first_click_output=$(PROD_FIRST_CLICK_MODE="${PROD_FIRST_CLICK_MODE:-mouse}" PROD_FIRST_CLICK_MAX_TRACE_MS="${PROD_FIRST_CLICK_MAX_TRACE_MS:-500}" ${NODE_BIN} "${ROOT}/tools/prod_new_map_first_click_gate.mjs" 2>&1 || exit $?) || first_click_rc=$?
     printf "%s\n" "${first_click_output}" > "${PROD_FIRST_CLICK_GATE_LOG}"
     if [ "${first_click_rc}" -ne 0 ]; then
       first_click_reason="RC_${first_click_rc}"
@@ -532,16 +537,14 @@ run_mandatory_tail() {
         printf "%s\n" "${first_click_output}" >> "${ROOT}/ci-final.txt"
       fi
     fi
-    gps_output=$(NEW_MAP_GPS_GATE=1 NEW_MAP_GPS_LABEL="prod-gps-gate-${RUN_ID}" ${NODE_BIN} "${ROOT}/tools/measure_new_map_gps_flow.mjs" 2>&1)
-    gps_rc=$?
+    gps_output=$(NEW_MAP_GPS_GATE=1 NEW_MAP_GPS_LABEL="prod-gps-gate-${RUN_ID}" ${NODE_BIN} "${ROOT}/tools/measure_new_map_gps_flow.mjs" 2>&1 || exit $?) || gps_rc=$?
     gps_log_output="${gps_output}"
     if [ "${gps_rc}" -ne 0 ] && printf "%s\n" "${gps_output}" | grep -q "PROD_GPS_OK=0 reason=PAGE_ERRORS"; then
       gps_first_report=$(printf "%s\n" "${gps_output}" | sed -n 's/^PROD_GPS_REPORT=//p' | tail -n 1)
       gps_retry_delay_ms="${PROD_GPS_RETRY_DELAY_MS:-45000}"
       gps_retry_delay_s=$(( (gps_retry_delay_ms + 999) / 1000 ))
       sleep "${gps_retry_delay_s}"
-      gps_retry_output=$(NEW_MAP_GPS_GATE=1 NEW_MAP_GPS_LABEL="prod-gps-gate-${RUN_ID}-retry2" ${NODE_BIN} "${ROOT}/tools/measure_new_map_gps_flow.mjs" 2>&1)
-      gps_retry_rc=$?
+      gps_retry_output=$(NEW_MAP_GPS_GATE=1 NEW_MAP_GPS_LABEL="prod-gps-gate-${RUN_ID}-retry2" ${NODE_BIN} "${ROOT}/tools/measure_new_map_gps_flow.mjs" 2>&1 || exit $?) || gps_retry_rc=$?
       gps_retry_line="PROD_GPS_RETRY attempt=2 reason=PAGE_ERRORS delay_ms=${gps_retry_delay_ms} previous_report=${gps_first_report:-NA}"
       gps_log_output="${gps_output}"$'\n'"${gps_retry_line}"$'\n'"${gps_retry_output}"
       gps_output="${gps_retry_line}"$'\n'"${gps_retry_output}"
@@ -566,11 +569,9 @@ run_mandatory_tail() {
     fi
   fi
   if [ -x "${ROOT}/tools/post_checks.sh" ]; then
-    bash "${ROOT}/tools/post_checks.sh"
-    post_rc=$?
+    bash "${ROOT}/tools/post_checks.sh" || post_rc=$?
   elif [ -x "${ROOT}/tools/post_checks/swift_tests" ]; then
-    "${ROOT}/tools/post_checks/swift_tests"
-    post_rc=$?
+    "${ROOT}/tools/post_checks/swift_tests" || post_rc=$?
   else
     post_rc=127
   fi
@@ -584,11 +585,9 @@ run_mandatory_tail() {
   fi
 
   if [ -f "${ROOT}/tools/hub_stage_report.py" ]; then
-    python3 "${ROOT}/tools/hub_stage_report.py"
-    hub_rc=$?
+    python3 "${ROOT}/tools/hub_stage_report.py" || hub_rc=$?
   elif [ -x "${ROOT}/tools/hub_stage_report" ]; then
-    "${ROOT}/tools/hub_stage_report"
-    hub_rc=$?
+    "${ROOT}/tools/hub_stage_report" || hub_rc=$?
   else
     hub_rc=127
   fi
@@ -848,7 +847,7 @@ capture_timeout_output() {
   local limit="$1"
   local cmd="$2"
   local tmp
-  tmp=$(mktemp)
+  tmp=$(mktemp "${TMPDIR}/pass-cycle.XXXXXXXXXX")
   set +e
   run_with_timeout "${limit}" "${cmd}" >"${tmp}" 2>&1
   CAPTURE_TIMEOUT_RC=$?
@@ -868,7 +867,7 @@ artifact_files_exist() {
 run_guard_capture() {
   local cmd="$1"
   local tmp
-  tmp=$(mktemp)
+  tmp=$(mktemp "${TMPDIR}/pass-cycle.XXXXXXXXXX")
   set +e
   bash -lc "cd \"${ROOT}\" && ${cmd}" >"${tmp}" 2>&1
   GUARD_CAPTURE_RC=$?
@@ -1086,7 +1085,7 @@ run_wiki_db_gate_step() {
   start=$(step_now_ms)
   echo "STEP_BEGIN name=${step_id} cmd=${cmd_escaped} ts=$(date -u +%FT%TZ)" | tee -a "${STEP_LOG}"
   echo "CI_STEP_BEGIN step=${step_id} cmd=${cmd_escaped}" | tee -a "${STEP_LOG}"
-  tmp=$(mktemp)
+  tmp=$(mktemp "${TMPDIR}/pass-cycle.XXXXXXXXXX")
   err_trap=$(trap -p ERR || true)
   trap - ERR
   set +e
@@ -1595,7 +1594,7 @@ SUMMARY_LINES+=("${PORTALS_IMPORT_LINE}")
 WIKI_METRICS_LINE=$(ROOT_DIR="${ROOT}" ${NODE_BIN} -e 'const fs=require("fs");const path=require("path");const root=process.env.ROOT_DIR;const claimsPath=path.join(root,"data","wiki_ssot","wiki_claims.json");const refsPath=path.join(root,"data","wiki_ssot","wiki_refs.json");const legacyClaimsPath=path.join(root,"data","wiki","wiki_claims.json");const legacyClaimsDir=path.join(root,"data","wiki","wiki_claims");const evalPath=path.join(root,"data","wiki","wiki_official_eval.json");const badgesPath=path.join(root,"data","wiki","wiki_official_badges.json");let geos=0;let refsTotal=0;let official=0;let nonOfficial=0;let stale=0;const now=Date.now();const countLegacyClaims=()=>{if(fs.existsSync(legacyClaimsPath)){try{const payload=JSON.parse(fs.readFileSync(legacyClaimsPath,"utf8"));if(Array.isArray(payload)) return payload.length;const items=payload?.items; if(Array.isArray(items)) return items.length; if(items && typeof items==="object") return Object.keys(items).length; return Object.keys(payload||{}).length;}catch{}}if(fs.existsSync(legacyClaimsDir)){try{const files=fs.readdirSync(legacyClaimsDir).filter((entry)=>entry.endsWith(".json"));return files.length;}catch{}}return 0;};if(fs.existsSync(claimsPath)){try{const payload=JSON.parse(fs.readFileSync(claimsPath,"utf8"));const items=Array.isArray(payload?.items)?payload.items:Array.isArray(payload)?payload:payload?.items&&typeof payload.items==="object"?Object.values(payload.items):[];geos=items.length;}catch{}}if(geos===0){geos=countLegacyClaims();}if(fs.existsSync(refsPath)){try{const payload=JSON.parse(fs.readFileSync(refsPath,"utf8"));const items=Array.isArray(payload?.items)?payload.items:Array.isArray(payload)?payload:[];for(const item of items){const refs=Array.isArray(item?.refs)?item.refs:[];refsTotal+=refs.length;}}catch{}}let evalItems={};if(fs.existsSync(badgesPath)){try{const payload=JSON.parse(fs.readFileSync(badgesPath,"utf8"));const totals=payload?.totals||{};official=Number(totals.official||0)||0;nonOfficial=Number(totals.non_official||0)||0;}catch{}}else if(fs.existsSync(evalPath)){try{const payload=JSON.parse(fs.readFileSync(evalPath,"utf8"));const totals=payload?.totals||{};official=Number(totals.official||0)||0;nonOfficial=Number(totals.non_official||0)||0;evalItems=payload?.items&&typeof payload.items==="object"?payload.items:{};}catch{}}if(evalItems&&typeof evalItems==="object"){for(const entry of Object.values(evalItems)){const checkedAt=entry?.last_checked_at?Date.parse(entry.last_checked_at):0;if(!checkedAt||Number.isNaN(checkedAt)||now-checkedAt>4*60*60*1000){stale+=1;}}}console.log(`WIKI_METRICS: geos=${geos} refs_total=${refsTotal} official=${official} non_official=${nonOfficial} stale_geos=${stale}`);')
 OFFICIAL_BADGE_LINE=$(grep -E "^OFFICIAL_BADGE:" "${PRE_LOG}" | tail -n 1 || true)
 OFFICIAL_BADGE_CA_LINE=$(grep -E "^OFFICIAL_BADGE_CA_DOMAINS" "${PRE_LOG}" | tail -n 1 || true)
-OFFICIAL_DOMAINS_OUTPUT_FILE=$(mktemp -t official_domains.XXXXXX)
+OFFICIAL_DOMAINS_OUTPUT_FILE=$(mktemp "${TMPDIR}/official-domains.XXXXXXXXXX")
 ${NODE_BIN} tools/wiki/inspect_official.mjs > "${OFFICIAL_DOMAINS_OUTPUT_FILE}" 2>&1
 OFFICIAL_DOMAINS_RC=$?
 OFFICIAL_DOMAINS_TOTAL_LINE=$(grep -E "^OFFICIAL_DOMAINS_TOTAL " "${OFFICIAL_DOMAINS_OUTPUT_FILE}" | tail -n 1 || true)
@@ -3454,14 +3453,17 @@ if [ "${PROCESS_SLOT_LAUNCH_GUARD_RC}" -ne 0 ] || printf "%s\n" "${PROCESS_SLOT_
   fail_with_reason "PROCESS_SLOT_LAUNCH_GUARD_FAIL"
 fi
 
-WIKI_TRUTH_LIVE_ARCHIVE_ROOT="${ISLEGAL_ARCHIVE_ROOT:-${HOME}/islegalcannabis_archive}"
-WIKI_TRUTH_LIVE_ARCHIVE_DIR="${WIKI_TRUTH_LIVE_ARCHIVE_ROOT}/wiki-truth-live-probe/${RUN_ID}"
+WIKI_TRUTH_LIVE_ARCHIVE_DIR="$("${NODE_BIN}" --input-type=module -e '
+  import path from "node:path";
+  import { archiveArtifactPath } from "./tools/runtime/artifact_paths.cjs";
+  const run = path.join("wiki-truth-live-probe", process.argv[1]);
+  const root = process.env.ISLEGAL_ARCHIVE_ROOT;
+  process.stdout.write(archiveArtifactPath(run, root && path.join(root, run)));
+' "${RUN_ID}")"
 mkdir -p "${WIKI_TRUTH_LIVE_ARCHIVE_DIR}"
 
-# The live browser receipts must not touch the workspace while Next dev is
-# serving it: a root-level screenshot write can invalidate Turbopack's current
-# dynamic chunk between Chromium and WebKit. Keep the receipts durable and
-# external, then run both engines against the identical, stable server output.
+# Keep live browser receipts under the ignored archive directory, away from
+# paths watched by Next dev while Chromium and WebKit use the same server.
 WIKI_TRUTH_LIVE_CHROMIUM_BEFORE="${WIKI_TRUTH_LIVE_ARCHIVE_DIR}/chromium-before.jpg"
 WIKI_TRUTH_LIVE_CHROMIUM_AFTER="${WIKI_TRUTH_LIVE_ARCHIVE_DIR}/chromium-after.jpg"
 WIKI_TRUTH_LIVE_CHROMIUM_JSON="${WIKI_TRUTH_LIVE_ARCHIVE_DIR}/chromium.json"
@@ -3865,8 +3867,9 @@ else
 fi
 
 rm -f "${CHECKPOINT_DIR}/pending_batch.json"
-if ! run_mandatory_tail; then
-  tail_rc=$?
+tail_rc=0
+run_mandatory_tail || tail_rc=$?
+if [ "${tail_rc}" -ne 0 ]; then
   CI_STATUS="FAIL"
   CI_RC="${tail_rc}"
   final_status_files=(--file "${STDOUT_FILE}" --file "${RUN_REPORT_FILE}" --file "${REPORTS_FINAL}")

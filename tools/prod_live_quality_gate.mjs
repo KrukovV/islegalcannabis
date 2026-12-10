@@ -118,6 +118,7 @@ export async function evaluateProdLiveReport({
     if (result.ok !== true) methodFailures.push("METHOD_NOT_OK");
     if (baseline.require_no_access_block !== false && result.has_access_block) methodFailures.push("ACCESS_BLOCK");
     if (baseline.required_title && result.title !== baseline.required_title) methodFailures.push("TITLE_MISMATCH");
+    if (baseline.required_final_url && result.url !== baseline.required_final_url) methodFailures.push("FINAL_URL_MISMATCH");
     if (baseline.require_new_map_root !== false && !result.has_new_map_root) methodFailures.push("NO_NEW_MAP_ROOT");
     if (baseline.require_map_surface !== false && !result.has_map_surface) methodFailures.push("NO_MAP_SURFACE");
     if (baseline.require_map_ready !== false && !result.has_map_ready) methodFailures.push("NO_MAP_READY");

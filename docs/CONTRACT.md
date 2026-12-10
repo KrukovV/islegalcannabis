@@ -206,6 +206,7 @@ Google indexing terminology.
 - `NM_T7_FIRST_FILL_RENDERED` remains the canonical first-paint metric for `legal-fill` country data. It must stay coupled to the countries payload becoming paintable, not to early basemap readiness.
 - GPS button behavior must refresh the browser GPS position on every click. If a stale saved GPS point exists, the UI may recenter it immediately for feedback, but the click must still request fresh geolocation, update the `Where I am` marker, persist the fresh point, and recenter on the fresh point after permission succeeds.
 - GPS fallback contract: if the browser geolocation provider returns `POSITION_UNAVAILABLE` (code 2) or timeout (code 3), the runtime must automatically run IP-based recovery, keep location functionality usable, and surface an approximate-location hint in UI status rather than hard failing the map flow.
+- The production GPS control belongs to the canonical `/` map after the `/new-map` HTTP 308 redirect. It loads after the first legal paint, requests browser geolocation only on click, and keeps precise GPS coordinates in the browser for the marker and camera. A saved point restores the marker without overriding an explicit route camera. The public control is independent of the local AI dock.
 - Final prod GPS gate must seed stale saved GPS, then verify fresh marker/center/recenter/persistence, desktop hover, ZoomIn to city/village labels, ZoomOut to country rendering, screenshots, and no page errors.
 
 ## Network truth and CI contract

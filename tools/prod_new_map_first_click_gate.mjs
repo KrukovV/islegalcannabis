@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "./playwright_runtime.mjs";
 import { buildVercelBypassHeaders, redactVercelBypassSecret } from "./vercel_bypass.mjs";
 import { acquireProjectProcessSlot } from "./runtime/processSlots.mjs";
+import { observePublicMap, PUBLIC_MAP_ORIGIN } from "./public-map-live-observation.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -12,6 +13,7 @@ const outDir = process.env.PROD_FIRST_CLICK_OUT_DIR
   ? path.resolve(process.env.PROD_FIRST_CLICK_OUT_DIR)
   : path.join(repoRoot, "Reports", "new-map-first-click");
 const target = process.env.PROD_FIRST_CLICK_URL || "https://www.islegal.info/new-map?qa=1";
+const publicProduction = new URL(target).origin === PUBLIC_MAP_ORIGIN;
 const label = process.env.PROD_FIRST_CLICK_LABEL || `prod-first-click-${process.env.RUN_ID || Date.now()}`;
 const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 const maxWallMs = Number(process.env.PROD_FIRST_CLICK_MAX_WALL_MS || 1500);
@@ -48,15 +50,21 @@ function round(value) {
 
 async function waitForMapReady(page) {
   await page.waitForFunction(() => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     if (!map || typeof map.queryRenderedFeatures !== "function") return false;
     return map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 100;
   }, null, { timeout: 45000 });
 }
 
-async function jumpToGeo(page, geo) {
+async function jumpToGeo(page, geo, publicMap) {
   const view = views[geo];
   if (!view) throw new Error(`NO_VIEW:${geo}`);
+  if (publicMap) {
+    await page.evaluate(({ lng, lat, zoom }) => {
+      window.__PROD_LIVE_PROBE_MAP__.jumpTo({ center: [lng, lat], zoom });
+    }, view);
+    return;
+  }
   await page.waitForFunction(() => Boolean(window.__NEW_MAP_QA__?.jumpTo), null, { timeout: 20000 });
   await page.evaluate(async ({ lng, lat, zoom }) => {
     await window.__NEW_MAP_QA__.jumpTo(lng, lat, zoom);
@@ -70,7 +78,7 @@ async function findFeaturePoint(page, geo) {
     : ["legal-fill", "legal-territory-hitbox", "legal-point", "legal-territory-label"];
   for (let attempt = 0; attempt < 35; attempt += 1) {
     const point = await page.evaluate(({ geo, layers, view }) => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       if (!map) return null;
       const rect = map.getCanvas().getBoundingClientRect();
       const projected = map.project({ lng: view.lng, lat: view.lat });
@@ -234,9 +242,15 @@ async function measureGeo(browser, geo) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 980 },
     deviceScaleFactor: 1,
-    extraHTTPHeaders: buildVercelBypassHeaders(secret, "samesitenone")
+    extraHTTPHeaders: publicProduction ? undefined : buildVercelBypassHeaders(secret, "samesitenone")
   });
+  if (publicProduction) {
+    await context.request.get(`${PUBLIC_MAP_ORIGIN}/`, {
+      headers: buildVercelBypassHeaders(secret, "samesitenone"), maxRedirects: 0, timeout: 45000
+    });
+  }
   const page = await context.newPage();
+  if (publicProduction) await observePublicMap(page);
   const consoleErrors = [];
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
@@ -244,17 +258,30 @@ async function measureGeo(browser, geo) {
 
   const url = target.includes("?") ? `${target}&firstClickGeo=${encodeURIComponent(geo)}` : `${target}?qa=1&firstClickGeo=${encodeURIComponent(geo)}`;
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const publicMap = publicProduction && new URL(page.url()).pathname === "/";
   await waitForMapReady(page);
-  await jumpToGeo(page, geo);
+  await jumpToGeo(page, geo, publicMap);
   const point = await findFeaturePoint(page, geo);
   if (!point) {
     await context.close();
     return { geo, ok: false, reason: "FEATURE_NOT_FOUND", consoleErrors };
   }
 
-  await page.evaluate(() => {
+  await page.evaluate(({ publicMap, geo }) => {
     window.__NEW_MAP_TRACE__ = { t0: performance.now(), marks: {}, metrics: {} };
-  });
+    if (!publicMap) return;
+    const pattern = new RegExp(`ISO2:\\s*${geo}`, "i");
+    const observer = new MutationObserver(() => {
+      const marks = window.__NEW_MAP_TRACE__.marks;
+      if (typeof marks.NM_POPUP_CLICK_RECEIVED !== "number") return;
+      const popup = document.querySelector('[data-testid="new-map-country-popup"]');
+      if (!popup || !pattern.test(popup.textContent || "") ||
+        !popup.getClientRects().length || getComputedStyle(popup).visibility === "hidden") return;
+      marks.NM_POPUP_RENDER_READY = performance.now();
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  }, { publicMap, geo });
   const hitTest = await page.evaluate(({ x, y }) => {
     const element = document.elementFromPoint(x, y);
     return {
@@ -269,7 +296,7 @@ async function measureGeo(browser, geo) {
     await page.mouse.click(point.x, point.y);
   } else {
     await page.evaluate(({ canvasX, canvasY, layer }) => {
-      const map = window.__NEW_MAP_DEBUG__?.map;
+      const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
       if (!map) return;
       const features = map.queryRenderedFeatures([canvasX, canvasY], { layers: [layer] });
       const lngLat = map.unproject([canvasX, canvasY]);
@@ -282,7 +309,7 @@ async function measureGeo(browser, geo) {
     }, point);
   }
   await waitForPopupText(page, geo, maxWallMs + 1000).catch(async () => {
-    if (clickMode === "mouse") {
+    if (clickMode === "mouse" && !publicMap) {
       await page.mouse.click(point.x, point.y);
       await waitForPopupText(page, geo, maxWallMs + 1000).catch(() => null);
       return;

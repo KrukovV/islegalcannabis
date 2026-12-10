@@ -210,6 +210,7 @@ function runtimeMatches(left: RuntimeStamp, right: RuntimeStamp) {
 export default function BuildWatcher() {
   const isProduction = process.env.NODE_ENV === "production";
   const pathname = usePathname();
+  const runtimeMetaPath = pathname === "/new-map" ? "/api/new-map/build-meta" : "/api/build-meta";
   const showPersistentAuditStatus =
     pathname === "/wiki-truth" || pathname === "/trust-view";
   const [nextRuntimeStamp, setNextRuntimeStamp] = useState<string | null>(null);
@@ -261,7 +262,7 @@ export default function BuildWatcher() {
         window.location.replace(buildRefreshUrl(pendingStamp));
         return;
       }
-      void fetch("/api/build-meta", { cache: "no-store" })
+      void fetch(runtimeMetaPath, { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((payload: BuildMeta | null) => {
           if (!payload) return;
@@ -277,7 +278,7 @@ export default function BuildWatcher() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [runtimeMetaPath]);
 
   const handleApplyUpdate = useCallback(async () => {
     if (!nextRuntimeStamp || refreshing) {
@@ -317,7 +318,7 @@ export default function BuildWatcher() {
 
     const check = async () => {
       try {
-        const res = await fetch("/api/build-meta", { cache: "no-store" });
+        const res = await fetch(runtimeMetaPath, { cache: "no-store" });
         if (!res.ok || !alive) {
           if (alive) setCheckFailed(true);
           return;
@@ -397,7 +398,7 @@ export default function BuildWatcher() {
       alive = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [runtimeMetaPath]);
 
   if (
     isProduction ||
@@ -452,7 +453,7 @@ export default function BuildWatcher() {
         {nextRuntimeStamp
           ? "Появилась новая сборка приложения. Кнопка выполнит полную навигационную перезагрузку."
           : checkFailed
-            ? "Не удалось проверить /api/build-meta. Текущая версия не объявляется актуальной."
+            ? `Не удалось проверить ${runtimeMetaPath}. Текущая версия не объявляется актуальной.`
             : `Проверено: ${checkedLabel}. Сборка: ${String(observedMeta?.buildId || "—")}; коммит: ${String(observedMeta?.commit || "—")}; снимок: ${String(observedMeta?.finalSnapshotId || "—")}.`}
       </div>
       <div style={{ display: "flex", gap: 8 }}>

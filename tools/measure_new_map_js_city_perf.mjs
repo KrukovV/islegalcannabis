@@ -7,10 +7,12 @@ import {
 } from "./vercel_bypass.mjs";
 import { acquireProjectProcessSlot } from "./runtime/processSlots.mjs";
 import { playwright } from "./playwright_runtime.mjs";
+import { observePublicMap, PUBLIC_MAP_ORIGIN, PUBLIC_MAP_SURFACE } from "./public-map-live-observation.mjs";
 
 const repoRoot = process.cwd();
 
 const url = process.env.NEW_MAP_JS_PERF_URL || "https://www.islegal.info/new-map";
+const publicProduction = new URL(url).origin === PUBLIC_MAP_ORIGIN;
 const label = process.env.NEW_MAP_JS_PERF_LABEL || "prod-js-city";
 const reportsDir = process.env.NEW_MAP_JS_PERF_OUT_DIR
   ? path.resolve(process.env.NEW_MAP_JS_PERF_OUT_DIR)
@@ -66,7 +68,7 @@ function compactUrl(rawUrl) {
 function isFirstPartyChunk(rawUrl, pageOrigin) {
   try {
     const parsed = new URL(rawUrl);
-    return parsed.origin === pageOrigin && /\/_next\/static\/chunks\/.+\.js$/.test(parsed.pathname);
+    return parsed.origin === pageOrigin && /\/_next\/static\/(?:immutable\/)?chunks\/.+\.js$/.test(parsed.pathname);
   } catch {
     return false;
   }
@@ -310,7 +312,7 @@ function buildDelta(current, previous) {
 async function measureLabelZoom(page, options) {
   return page.evaluate(({ kind, lng, lat, zoom, minLabels, timeoutMs, layerPattern }) => {
     const host = window;
-    const map = host.__NEW_MAP_DEBUG__?.map;
+    const map = host.__PROD_LIVE_PROBE_MAP__ || host.__NEW_MAP_DEBUG__?.map;
     if (!map) {
       return {
         ok: false,
@@ -475,7 +477,7 @@ try {
     isMobile: true,
     hasTouch: true,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-    extraHTTPHeaders: vercelBypass
+    extraHTTPHeaders: vercelBypass && !publicProduction
       ? buildVercelBypassHeaders(vercelBypass, vercelBypassCookieMode)
       : undefined
   });
@@ -492,24 +494,28 @@ try {
   }
 
   const page = await context.newPage();
+  if (publicProduction) await observePublicMap(page);
   const client = await context.newCDPSession(page);
   await client.send("Profiler.enable");
   await client.send("Debugger.enable");
   await client.send("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
 
   await page.goto(bypassSeed.url, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector('[data-testid="new-map-surface"][data-map-ready="1"]', { timeout: 45000 });
+  const surface = publicProduction && page.url() === `${PUBLIC_MAP_ORIGIN}/`
+    ? PUBLIC_MAP_SURFACE
+    : '[data-testid="new-map-surface"]';
+  await page.waitForSelector(`${surface}[data-map-ready="1"]`, { timeout: 45000 });
   await page.waitForSelector(".maplibregl-canvas", { state: "attached", timeout: 15000 });
   await page.waitForFunction(() => {
     const canvas = document.querySelector(".maplibregl-canvas");
     if (!(canvas instanceof HTMLCanvasElement)) return false;
     const rect = canvas.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
-  }, { timeout: 15000 });
+  }, undefined, { timeout: 15000 });
   await page.waitForFunction(() => {
-    const map = window.__NEW_MAP_DEBUG__?.map;
+    const map = window.__PROD_LIVE_PROBE_MAP__ || window.__NEW_MAP_DEBUG__?.map;
     return Boolean(map && map.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length > 100);
-  }, { timeout: 60000 });
+  }, undefined, { timeout: 60000 });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => undefined);
   await page.waitForTimeout(settleMs);
 
@@ -530,7 +536,7 @@ try {
       title: document.title,
       accessBlock: /Security Checkpoint|Could not verify your browser|Code 21|Не удалось проверить/i.test(document.body?.innerText || ""),
       resources,
-      renderedCountries: host.__NEW_MAP_DEBUG__?.map?.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length || 0
+      renderedCountries: (host.__PROD_LIVE_PROBE_MAP__ || host.__NEW_MAP_DEBUG__?.map)?.queryRenderedFeatures(undefined, { layers: ["legal-fill"] }).length || 0
     };
   });
   initialJs = await collectCoverage(client, initialMeasured.origin, initialMeasured.resources);

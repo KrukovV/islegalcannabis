@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { evaluateProdLiveReport, runLiveProbe } from "./prod_live_quality_gate.mjs";
+import { isCountriesPayload, isUsStatesPayload } from "./public-map-live-observation.mjs";
 
 const ROOT = process.cwd();
 
@@ -87,6 +89,79 @@ test("prod live gate accepts the official cookie seed flow with screenshot and t
   assert.equal(evaluation.failures.length, 0);
   assert.equal(evaluation.methods.length, 1);
   assert.equal(evaluation.methods.every((method) => method.screenshot_exists), true);
+});
+
+test("production baseline requires the canonical public map after the legacy redirect", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ilc-prod-live-gate-public-map-"));
+  const shot = makePngLikeFile(tmp, "public-map.png");
+  const productionBaseline = JSON.parse(fs.readFileSync(path.join(ROOT, "data/baselines/prod_live_quality_baseline.json"), "utf8"));
+  const canonical = goodCookieSeedResult(shot, {
+    title: "Cannabis Legality Map — Laws by Country and U.S. State",
+    url: "https://www.islegal.info/"
+  });
+  const check = (result) => evaluateProdLiveReport({ report: { results: [result] }, baseline: productionBaseline, root: ROOT });
+
+  assert.equal((await check(canonical)).ok, true);
+  assert.ok((await check({ ...canonical, url: productionBaseline.target_url })).failures.some((reason) => reason.endsWith(":FINAL_URL_MISMATCH")));
+  assert.ok((await check({ ...canonical, has_map_ready: false })).failures.some((reason) => reason.endsWith(":NO_MAP_READY")));
+});
+
+test("production payload measurement recognizes both immutable GEO assets and legacy adapters", () => {
+  const base = "https://www.islegal.info";
+  assert.equal(isCountriesPayload(`${base}/static/truth-map/countries.6e4d50dee3bd.json.br`), true);
+  assert.equal(isCountriesPayload(`${base}/static/countries/countries.123.json.gz`), true);
+  assert.equal(isCountriesPayload(`${base}/static/truth-map/us-states.4cf36c32fa29.json.br`), false);
+  assert.equal(isCountriesPayload(`${base}/static/truth-map/countries.latest.json.br`), false);
+  assert.equal(isUsStatesPayload(`${base}/static/truth-map/us-states.4cf36c32fa29.json.br`), true);
+  assert.equal(isUsStatesPayload(`${base}/api/new-map/us-states`), true);
+});
+
+test("the mandatory tail reports a failed gate once and still runs both post-checks", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ilc-prod-tail-failure-"));
+  const fakeTools = path.join(tmp, "tools");
+  fs.mkdirSync(fakeTools);
+  for (const name of ["post_checks.sh", "hub_stage_report"]) {
+    fs.writeFileSync(path.join(fakeTools, name), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
+  }
+  const passCycle = fs.readFileSync(path.join(ROOT, "tools/pass_cycle.sh"), "utf8");
+  const tail = passCycle.match(/^run_mandatory_tail\(\) \{\n[\s\S]+?^\}/m)?.[0];
+  assert.ok(tail);
+
+  const fixture = `
+set -E
+ROOT="$1"
+NODE_BIN=stub_node
+CI_WRITE_ROOT=0
+PROD_GATES_REQUIRED=1
+RUN_ID=test
+STDOUT_FILE="$ROOT/stdout"
+RUN_REPORT_FILE="$ROOT/run"
+REPORTS_FINAL="$ROOT/final"
+PROD_LIVE_GATE_LOG="$ROOT/live"
+PROD_PAYLOAD_GATE_LOG="$ROOT/payload"
+PROD_JS_CITY_GATE_LOG="$ROOT/js-city"
+PROD_FIRST_CLICK_GATE_LOG="$ROOT/click"
+PROD_GPS_GATE_LOG="$ROOT/gps"
+append_ci_line() { printf '%s\\n' "$1" >> "$REPORTS_FINAL"; }
+stub_node() {
+  printf '%s\\n' "\${1##*/}" >> "$ROOT/calls"
+  if [ "\${1##*/}" = prod_new_map_payload_gate.mjs ]; then
+    printf 'PROD_PAYLOAD_OK=0 reason=FIXTURE\\n'
+    return 9
+  fi
+}
+trap 'printf "%s\\n" "$BASH_COMMAND" >> "$ROOT/errors"' ERR
+${tail}
+run_mandatory_tail
+`;
+  const run = spawnSync("bash", ["-c", fixture, "prod-tail-test", tmp], { encoding: "utf8", timeout: 5000 });
+  assert.equal(run.status, 9, run.stderr);
+  assert.equal(fs.readFileSync(path.join(tmp, "calls"), "utf8").trim().split("\n").length, 5);
+  const report = fs.readFileSync(path.join(tmp, "final"), "utf8");
+  assert.match(report, /PROD_PAYLOAD_OK=0 reason=FIXTURE/);
+  assert.match(report, /POST_CHECKS_OK=1/);
+  assert.match(report, /HUB_STAGE_REPORT_OK=1/);
+  assert.doesNotMatch(fs.readFileSync(path.join(tmp, "errors"), "utf8"), /payload_output=|return 9/);
 });
 
 test("prod live gate fails on Vercel access block and missing map readiness", async () => {
