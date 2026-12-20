@@ -310,7 +310,7 @@ describe("/api/truth-map/stores", () => {
     expect(payload.features.some((feature: { properties?: { geo_id?: string } }) => feature.properties?.geo_id === "CA")).toBe(false);
   });
 
-  it("projects only the SHA-bound exact City of Calgary Parcel points from the current AGLC retailer source", async () => {
+  it("projects the exact Calgary parcel and licensed-premises points from the AGLC retailer source", async () => {
     const response = await GET(new Request("http://localhost/api/truth-map/stores?west=-114.22&south=50.90&east=-113.92&north=51.20&zoom=13"));
     const payload = await response.json();
     expect(payload.meta.level).toBe("LOCAL");
@@ -318,7 +318,7 @@ describe("/api/truth-map/stores", () => {
       feature.properties?.geo_id === "CA" &&
       feature.properties?.source_authority === "Alberta Gaming, Liquor and Cannabis"
     ));
-    expect(alberta).toHaveLength(15);
+    expect(alberta).toHaveLength(18);
     expect(alberta.every((feature: { properties?: { license_status?: string; operational_status?: string } }) => (
       feature.properties?.license_status === "UNKNOWN_STATUS" &&
       feature.properties?.operational_status === "UNKNOWN_STATUS"
@@ -326,6 +326,23 @@ describe("/api/truth-map/stores", () => {
     expect(alberta.some((feature: { properties?: { store_id?: string } }) => (
       feature.properties?.store_id === "CA:SOURCE:8eb9562d211703b5d4de4d57"
     ))).toBe(true);
+    expect(alberta).toEqual(expect.arrayContaining([
+      expect.objectContaining({ properties: expect.objectContaining({ store_id: "CA:SOURCE:038234893dad5103acf3adfc" }), geometry: { type: "Point", coordinates: [-114.0949377, 51.0296375] } }),
+      expect.objectContaining({ properties: expect.objectContaining({ store_id: "CA:SOURCE:1a029cd687a3f56628d74f21" }), geometry: { type: "Point", coordinates: [-114.0564212, 51.0709428] } }),
+      expect.objectContaining({ properties: expect.objectContaining({ store_id: "CA:SOURCE:e857c5a59788428ae35b876a" }), geometry: { type: "Point", coordinates: [-114.0998816, 51.0109169] } }),
+    ]));
+  });
+
+  it("projects the verified Detroit building and keeps the unverified suite and void licence off the map", async () => {
+    const response = await GET(new Request("http://localhost/api/truth-map/stores?west=-83.01&south=42.39&east=-82.98&north=42.42&zoom=13"));
+    const payload = await response.json();
+    const byId = new Map(payload.features.map((feature: { properties: { store_id: string } }) => [feature.properties.store_id, feature]));
+    expect(byId.get("US-MI:LICENSE:au-r-001477")).toMatchObject({
+      geometry: { type: "Point", coordinates: [-82.9928916569282, 42.4126510098069] },
+      properties: { license_status: "ACTIVE", operational_status: "UNKNOWN_STATUS" },
+    });
+    expect(byId.has("US-MI:LICENSE:au-r-000936")).toBe(false);
+    expect(byId.has("US-MI:LICENSE:au-r-001221")).toBe(false);
   });
 
   it("projects a current active Maine retailer only after the explicit no-source-ZIP exact coordinate gate", async () => {

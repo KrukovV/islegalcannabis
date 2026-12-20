@@ -439,7 +439,7 @@ test("adds only the explicit BC LCRB record with a SHA-bound exact civic governm
   assert.equal(stillBlocked.longitude, undefined);
 });
 
-test("adds only the 15 SHA-bound City of Calgary exact Parcel points to the current AGLC retailer snapshot", () => {
+test("adds only the SHA-bound exact Calgary parcel and licensed-premises points to the AGLC retailer snapshot", () => {
   const registry = JSON.parse(fs.readFileSync("data/store_truth/store_source_registry.json", "utf8"));
   const configured = registry.sources.find((item) => item.source_id === "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15");
   const rows = JSON.parse(fs.readFileSync(configured.snapshot_path, "utf8"));
@@ -447,7 +447,10 @@ test("adds only the 15 SHA-bound City of Calgary exact Parcel points to the curr
   const silverSprings = extracted.records.find((row) => row.source_record_id === "AGLC_RETAILER:13TH_FLOOR_CANNABIS:208_8060_SILVER_SPRINGS_BLVD_NW:CALGARY:T3B_5K1");
   const blocked = extracted.records.find((row) => row.source_record_id === "AGLC_RETAILER:420_PREMIUM_MARKET:46_SAGE_HILL_PASS_NW:CALGARY:T3R_0S4");
   assert.equal(extracted.extraction_state, "EXTRACTED");
-  assert.equal(extracted.records.filter((row) => row.coordinates_source === "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT").length, 15);
+  const civicPoints = extracted.records.filter((row) => row.coordinates_source === "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT");
+  const licensedPoints = civicPoints.filter((row) => row.public_source_fields.exact_civic_geocoder === "City of Calgary – Calgary Business Licenses");
+  assert.equal(civicPoints.length, 18);
+  assert.deepEqual(licensedPoints.map((row) => row.address).sort(), ["2107 EDMONTON TRAIL NE", "2719 14 ST SW", "4818 16 ST SW"]);
   assert.deepEqual([silverSprings.latitude, silverSprings.longitude], [51.11573032132341, -114.20520943688113]);
   assert.equal(blocked.latitude, undefined);
   assert.equal(blocked.longitude, undefined);

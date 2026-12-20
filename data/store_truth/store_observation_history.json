@@ -119686,6 +119686,45 @@
       "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
     },
     {
+      "observation_id": "store-observation:442c095861855f7b942627db",
+      "observed_at": "2026-12-20T14:45:34.605Z",
+      "canonical_store_id": "CA:SOURCE:038234893dad5103acf3adfc",
+      "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
+      "geo_id": "CA",
+      "source_record_ids": [
+        "AGLC_RETAILER:CANNA_CABANA:2719_14_ST_SW:CALGARY:T2T_3V2"
+      ],
+      "legal_name": "Canna Cabana",
+      "trade_name": "",
+      "license_number": "",
+      "license_type": "Alberta Gaming, Liquor and Cannabis public cannabis retailer listing",
+      "store_type": "ADULT_USE_RETAIL",
+      "address": "2719 14 ST SW",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2T 3V2",
+      "country": "CA",
+      "latitude": 51.0296375,
+      "longitude": -114.0949377,
+      "license_status": "UNKNOWN_STATUS",
+      "operational_status": "UNKNOWN_STATUS",
+      "source_presence_status": "PRESENT",
+      "source_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "official_website": "",
+      "public_source_fields": {
+        "date_issued": "8/2/2022",
+        "online_sales": "No",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "2719 14 ST SW",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
+      },
+      "legal_gate_fingerprint": "store-eligibility:9109dda961000b516641bbf3",
+      "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
+    },
+    {
       "observation_id": "store-observation:9914a91bcab79603f7f56b49",
       "observed_at": "2026-08-15T02:15:32.789Z",
       "canonical_store_id": "CA:SOURCE:038f06c45471204dee89cb1e",
@@ -127752,6 +127791,45 @@
       "public_source_fields": {
         "date_issued": "10/9/2019",
         "online_sales": "Yes"
+      },
+      "legal_gate_fingerprint": "store-eligibility:9109dda961000b516641bbf3",
+      "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
+    },
+    {
+      "observation_id": "store-observation:0217f333c19a5f4b5f8cff3b",
+      "observed_at": "2026-12-20T14:45:34.605Z",
+      "canonical_store_id": "CA:SOURCE:1a029cd687a3f56628d74f21",
+      "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
+      "geo_id": "CA",
+      "source_record_ids": [
+        "AGLC_RETAILER:CANNA_CABANA:2107_EDMONTON_TRAIL_NE:CALGARY:T2E_3M4"
+      ],
+      "legal_name": "Canna Cabana",
+      "trade_name": "",
+      "license_number": "",
+      "license_type": "Alberta Gaming, Liquor and Cannabis public cannabis retailer listing",
+      "store_type": "ADULT_USE_RETAIL",
+      "address": "2107 EDMONTON TRAIL NE",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2E 3M4",
+      "country": "CA",
+      "latitude": 51.0709428,
+      "longitude": -114.0564212,
+      "license_status": "UNKNOWN_STATUS",
+      "operational_status": "UNKNOWN_STATUS",
+      "source_presence_status": "PRESENT",
+      "source_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "official_website": "",
+      "public_source_fields": {
+        "date_issued": "10/9/2019",
+        "online_sales": "Yes",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "2107 EDMONTON TR NE",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "legal_gate_fingerprint": "store-eligibility:9109dda961000b516641bbf3",
       "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
@@ -197055,6 +197133,45 @@
       "public_source_fields": {
         "date_issued": "3/25/2026",
         "online_sales": "Yes"
+      },
+      "legal_gate_fingerprint": "store-eligibility:9109dda961000b516641bbf3",
+      "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
+    },
+    {
+      "observation_id": "store-observation:a5de28d12210b7fcb25351fa",
+      "observed_at": "2026-12-20T14:45:34.605Z",
+      "canonical_store_id": "CA:SOURCE:e857c5a59788428ae35b876a",
+      "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
+      "geo_id": "CA",
+      "source_record_ids": [
+        "AGLC_RETAILER:CHINOOK_CANNABIS:4818_16_ST_SW:CALGARY:T2T_4J5"
+      ],
+      "legal_name": "Chinook Cannabis",
+      "trade_name": "",
+      "license_number": "",
+      "license_type": "Alberta Gaming, Liquor and Cannabis public cannabis retailer listing",
+      "store_type": "ADULT_USE_RETAIL",
+      "address": "4818 16 ST SW",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2T 4J5",
+      "country": "CA",
+      "latitude": 51.0109169,
+      "longitude": -114.0998816,
+      "license_status": "UNKNOWN_STATUS",
+      "operational_status": "UNKNOWN_STATUS",
+      "source_presence_status": "PRESENT",
+      "source_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
+      "official_website": "",
+      "public_source_fields": {
+        "date_issued": "3/25/2026",
+        "online_sales": "Yes",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "4818 16 ST SW",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "legal_gate_fingerprint": "store-eligibility:9109dda961000b516641bbf3",
       "canonical_truth_fingerprint": "CA:GREEN:GENERAL_CURRENT_FEDERAL_ADULT_LAWFUL_POSSESSION_CONFIRMED"
@@ -645468,6 +645585,44 @@
       "official_website": "",
       "public_source_fields": {
         "expiration_date": "12/10/2026"
+      },
+      "legal_gate_fingerprint": "store-eligibility:fb40a758a81bb5f42f6fa45e",
+      "canonical_truth_fingerprint": "US-MI:GREEN:OPERATIONAL_ADULT_USE"
+    },
+    {
+      "observation_id": "store-observation:799afbdd5ac7e3936589fc96",
+      "observed_at": "2026-12-20T14:45:34.605Z",
+      "canonical_store_id": "US-MI:LICENSE:au-r-001477",
+      "source_id": "official-mi-cra-current-adult-use-retailer-directory-2026-08-14",
+      "geo_id": "US-MI",
+      "source_record_ids": [
+        "AU-R-001477"
+      ],
+      "legal_name": "House of Dank Eastside",
+      "trade_name": "",
+      "license_number": "AU-R-001477",
+      "license_type": "Marihuana Retailer - License",
+      "store_type": "ADULT_USE_RETAIL",
+      "address": "11999 Gratiot",
+      "city": "Detroit",
+      "region": "MI",
+      "postal_code": "48213",
+      "country": "US",
+      "latitude": 42.4126510098069,
+      "longitude": -82.9928916569282,
+      "license_status": "ACTIVE",
+      "operational_status": "UNKNOWN_STATUS",
+      "source_presence_status": "PRESENT",
+      "source_url": "https://aca-prod.accela.com/MIMM/Cap/CapHome.aspx?module=Adult_Use&TabName=Adult_Use",
+      "regulator_url": "https://www.michigan.gov/cra/verify-a-license-1",
+      "official_website": "",
+      "public_source_fields": {
+        "expiration_date": "12/10/2026",
+        "exact_civic_geocoder": "City of Detroit – Base Unit Layers, Addresses",
+        "exact_civic_geocoder_response_sha256": "73762e6eb9b5d13d351f64a16e7977bca1f75f569f89b23dbe97e46fafa2a1dc",
+        "exact_civic_geocoder_matched_address": "11999 Gratiot Ave",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "legal_gate_fingerprint": "store-eligibility:fb40a758a81bb5f42f6fa45e",
       "canonical_truth_fingerprint": "US-MI:GREEN:OPERATIONAL_ADULT_USE"

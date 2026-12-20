@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T14:44:00.132053+00:00",
+  "coordinate_augmentation_provider": "PUBLIC_CIVIC_ADDRESS_POINT_V1",
+  "public_geocoder_authority": "City of Calgary – Calgary Business Licenses",
+  "public_dataset_url": "https://data.calgary.ca/Business-and-Economic-Activity/Calgary-Business-Licenses/vdjc-pybd",
+  "public_dataset_api": "https://data.calgary.ca/resource/vdjc-pybd.json?%24where=getbusid+in+%28%2716186199%27%2C%2715037138%27%2C%2716099517%27%29&%24limit=4&%24select=getbusid%2Ctradename%2Caddress%2Clicencetypes%2Cjobstatusdesc%2Cexp_dt%2Cpoint",
+  "provincial_licence_report_url": "https://aglc.ca/cannabis/cannabis-licensee-report/1977852971",
+  "provincial_licence_report_date": "2026-11-13",
+  "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
+  "source_snapshot_path": "data/store_truth/source_snapshots/ca-ab-aglc-current-cannabis-retailers-2026-08-15.json",
+  "source_snapshot_sha256": "acafa6ec37e2f4ac51e97bff276eb23dfdd5b3fd17e0e5baa0ed34b41bcb4885",
+  "response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+  "records": [
+    {
+      "source_record_id": "AGLC_RETAILER:CANNA_CABANA:2107_EDMONTON_TRAIL_NE:CALGARY:T2E_3M4",
+      "address": "2107 EDMONTON TRAIL NE",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2E 3M4",
+      "latitude": 51.0709428,
+      "longitude": -114.0564212,
+      "public_source_fields": {
+        "full_address": "2107 EDMONTON TR NE",
+        "address_type": "Licensed cannabis business location",
+        "city_data_provider": "City of Calgary",
+        "postal_code_published": false,
+        "municipal_licence_id": "15037138",
+        "municipal_licence_status": "Renewal Licensed",
+        "municipal_licence_expiry": "2027-09-17T14:46:34.000Z",
+        "aglc_licence_number": "780044"
+      }
+    },
+    {
+      "source_record_id": "AGLC_RETAILER:CHINOOK_CANNABIS:4818_16_ST_SW:CALGARY:T2T_4J5",
+      "address": "4818 16 ST SW",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2T 4J5",
+      "latitude": 51.0109169,
+      "longitude": -114.0998816,
+      "public_source_fields": {
+        "full_address": "4818 16 ST SW",
+        "address_type": "Licensed cannabis business location",
+        "city_data_provider": "City of Calgary",
+        "postal_code_published": false,
+        "municipal_licence_id": "16099517",
+        "municipal_licence_status": "Licensed",
+        "municipal_licence_expiry": "2027-03-22T08:12:14.000Z",
+        "aglc_licence_number": "817225"
+      }
+    },
+    {
+      "source_record_id": "AGLC_RETAILER:CANNA_CABANA:2719_14_ST_SW:CALGARY:T2T_3V2",
+      "address": "2719 14 ST SW",
+      "city": "CALGARY",
+      "region": "AB",
+      "postal_code": "T2T 3V2",
+      "latitude": 51.0296375,
+      "longitude": -114.0949377,
+      "public_source_fields": {
+        "full_address": "2719 14 ST SW",
+        "address_type": "Licensed cannabis business location",
+        "city_data_provider": "City of Calgary",
+        "postal_code_published": false,
+        "municipal_licence_id": "16186199",
+        "municipal_licence_status": "Renewal Licensed",
+        "municipal_licence_expiry": "2027-07-24T08:06:46.000Z",
+        "aglc_licence_number": "784607"
+      }
+    }
+  ]
+}

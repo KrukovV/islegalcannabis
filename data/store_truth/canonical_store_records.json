@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-08-26T15:47:19.877Z",
+  "generated_at": "2026-12-20T14:45:34.605Z",
   "purpose": "Canonical normalized cannabis-store records. Records remain invisible until all legal/source/location gates pass.",
   "records": [
     {
@@ -133830,8 +133830,8 @@
       "region": "AB",
       "postal_code": "T2T 3V2",
       "country": "CA",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 51.0296375,
+      "longitude": -114.0949377,
       "official_website": "",
       "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
       "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
@@ -133848,11 +133848,16 @@
       "source_presence_status": "PRESENT",
       "public_source_fields": {
         "date_issued": "8/2/2022",
-        "online_sales": "No"
+        "online_sales": "No",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "2719 14 ST SW",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "confidence": "PROVEN",
-      "coordinates_source": "OFFICIAL_AGLC_CURRENT_RETAILER_DIRECTORY_NO_COORDINATE_FIELD",
-      "coordinates_confidence": "UNKNOWN",
+      "coordinates_source": "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT",
+      "coordinates_confidence": "STRONG",
       "location_evidence": "STRONG",
       "identity_confidence": "PARTIAL",
       "merge_reason": "OFFICIAL_SOURCE_ROW_IDENTITY_AND_GEO",
@@ -133866,8 +133871,8 @@
         "evidence_basis": "CURRENT_ALBERTA_OFFICIAL_RETAILER_EVIDENCE_NOT_EXPANDED_TO_COUNTRY_LEVEL_ELIGIBILITY"
       },
       "first_seen_at": "2026-08-15T02:15:32.789Z",
-      "last_seen_at": "2026-08-15T06:23:32.104Z",
-      "last_confirmed_at": "2026-08-15T06:23:32.104Z",
+      "last_seen_at": "2026-12-20T14:45:34.605Z",
+      "last_confirmed_at": "2026-12-20T14:45:34.605Z",
       "status_changed_at": "2026-08-15T02:15:32.789Z"
     },
     {
@@ -139142,8 +139147,8 @@
       "region": "AB",
       "postal_code": "T2E 3M4",
       "country": "CA",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 51.0709428,
+      "longitude": -114.0564212,
       "official_website": "",
       "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
       "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
@@ -139160,11 +139165,16 @@
       "source_presence_status": "PRESENT",
       "public_source_fields": {
         "date_issued": "10/9/2019",
-        "online_sales": "Yes"
+        "online_sales": "Yes",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "2107 EDMONTON TR NE",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "confidence": "PROVEN",
-      "coordinates_source": "OFFICIAL_AGLC_CURRENT_RETAILER_DIRECTORY_NO_COORDINATE_FIELD",
-      "coordinates_confidence": "UNKNOWN",
+      "coordinates_source": "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT",
+      "coordinates_confidence": "STRONG",
       "location_evidence": "STRONG",
       "identity_confidence": "PARTIAL",
       "merge_reason": "OFFICIAL_SOURCE_ROW_IDENTITY_AND_GEO",
@@ -139178,8 +139188,8 @@
         "evidence_basis": "CURRENT_ALBERTA_OFFICIAL_RETAILER_EVIDENCE_NOT_EXPANDED_TO_COUNTRY_LEVEL_ELIGIBILITY"
       },
       "first_seen_at": "2026-08-15T02:15:32.789Z",
-      "last_seen_at": "2026-08-15T06:23:32.104Z",
-      "last_confirmed_at": "2026-08-15T06:23:32.104Z",
+      "last_seen_at": "2026-12-20T14:45:34.605Z",
+      "last_confirmed_at": "2026-12-20T14:45:34.605Z",
       "status_changed_at": "2026-08-15T02:15:32.789Z"
     },
     {
@@ -181759,8 +181769,8 @@
       "region": "AB",
       "postal_code": "T2T 4J5",
       "country": "CA",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 51.0109169,
+      "longitude": -114.0998816,
       "official_website": "",
       "regulator_url": "https://aglc.ca/cannabis/retail-cannabis/cannabis-licensee-search?type=71",
       "source_id": "official-ca-ab-aglc-current-cannabis-retailers-2026-08-15",
@@ -181777,11 +181787,16 @@
       "source_presence_status": "PRESENT",
       "public_source_fields": {
         "date_issued": "3/25/2026",
-        "online_sales": "Yes"
+        "online_sales": "Yes",
+        "exact_civic_geocoder": "City of Calgary – Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "331eba4a5c125bd000d3c49865beae82f37f14ca4feb40bd264cd8b237053116",
+        "exact_civic_geocoder_matched_address": "4818 16 ST SW",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "confidence": "PROVEN",
-      "coordinates_source": "OFFICIAL_AGLC_CURRENT_RETAILER_DIRECTORY_NO_COORDINATE_FIELD",
-      "coordinates_confidence": "UNKNOWN",
+      "coordinates_source": "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT",
+      "coordinates_confidence": "STRONG",
       "location_evidence": "STRONG",
       "identity_confidence": "PARTIAL",
       "merge_reason": "OFFICIAL_SOURCE_ROW_IDENTITY_AND_GEO",
@@ -181795,8 +181810,8 @@
         "evidence_basis": "CURRENT_ALBERTA_OFFICIAL_RETAILER_EVIDENCE_NOT_EXPANDED_TO_COUNTRY_LEVEL_ELIGIBILITY"
       },
       "first_seen_at": "2026-08-15T02:15:32.789Z",
-      "last_seen_at": "2026-08-15T06:23:32.104Z",
-      "last_confirmed_at": "2026-08-15T06:23:32.104Z",
+      "last_seen_at": "2026-12-20T14:45:34.605Z",
+      "last_confirmed_at": "2026-12-20T14:45:34.605Z",
       "status_changed_at": "2026-08-15T02:15:32.789Z"
     },
     {
@@ -500941,13 +500956,13 @@
       "license_number": "AU-R-001477",
       "license_type": "Marihuana Retailer - License",
       "store_type": "ADULT_USE_RETAIL",
-      "address": "11999 Gratiot, Detroit MI 48213",
-      "city": "",
+      "address": "11999 Gratiot",
+      "city": "Detroit",
       "region": "MI",
-      "postal_code": "",
+      "postal_code": "48213",
       "country": "US",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 42.4126510098069,
+      "longitude": -82.9928916569282,
       "official_website": "",
       "regulator_url": "https://www.michigan.gov/cra/verify-a-license-1",
       "source_id": "official-mi-cra-current-adult-use-retailer-directory-2026-08-14",
@@ -500963,11 +500978,16 @@
       "source_checked_at": "2026-08-14T20:46:43.468Z",
       "source_presence_status": "PRESENT",
       "public_source_fields": {
-        "expiration_date": "12/10/2026"
+        "expiration_date": "12/10/2026",
+        "exact_civic_geocoder": "City of Detroit – Base Unit Layers, Addresses",
+        "exact_civic_geocoder_response_sha256": "73762e6eb9b5d13d351f64a16e7977bca1f75f569f89b23dbe97e46fafa2a1dc",
+        "exact_civic_geocoder_matched_address": "11999 Gratiot Ave",
+        "exact_civic_geocoder_match_precision": "",
+        "exact_civic_geocoder_location_descriptor": ""
       },
       "confidence": "PROVEN",
-      "coordinates_source": "OFFICIAL_DIRECTORY_NO_COORDINATE_FIELD",
-      "coordinates_confidence": "UNKNOWN",
+      "coordinates_source": "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT",
+      "coordinates_confidence": "STRONG",
       "location_evidence": "STRONG",
       "identity_confidence": "PROVEN",
       "merge_reason": "LICENSE_NUMBER_AND_GEO",
@@ -500981,8 +501001,8 @@
         "evidence_basis": "INDEPENDENT_OFFICIAL_LEGAL_TRUTH"
       },
       "first_seen_at": "2026-08-14T02:39:38.613Z",
-      "last_seen_at": "2026-08-14T20:46:43.468Z",
-      "last_confirmed_at": "2026-08-14T20:46:43.468Z",
+      "last_seen_at": "2026-12-20T14:45:34.605Z",
+      "last_confirmed_at": "2026-12-20T14:45:34.605Z",
       "status_changed_at": "2026-08-14T02:39:38.613Z"
     },
     {

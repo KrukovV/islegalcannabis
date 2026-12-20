@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T14:45:12.626992+00:00",
+  "coordinate_augmentation_provider": "PUBLIC_CIVIC_ADDRESS_POINT_V1",
+  "public_geocoder_authority": "City of Detroit – Base Unit Layers, Addresses",
+  "public_dataset_url": "https://data.detroitmi.gov/maps/detroitmi::base-unit-layers",
+  "public_dataset_api": "https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/BaseUnitFeatures/FeatureServer/0/query",
+  "licence_evidence": {
+    "license_number": "AU-R-001477",
+    "status": "ACTIVE",
+    "expiration_date": "2027-12-10",
+    "address": "11999 Gratiot, Detroit MI 48213",
+    "response_sha256": "95b70314f1a260dc420fc44bf7d8a792d86722a75d2ca0179385eb3a3fa39122"
+  },
+  "source_id": "official-mi-cra-current-adult-use-retailer-directory-2026-08-14",
+  "source_snapshot_path": "data/store_truth/source_snapshots/us-mi-cra-current-active-adult-use-retailers-2026-08-14.json",
+  "source_snapshot_sha256": "fd2720ef0de4bafb4e9228b72fdba61d00e009f073924271e67b71b251ea035e",
+  "response_sha256": "73762e6eb9b5d13d351f64a16e7977bca1f75f569f89b23dbe97e46fafa2a1dc",
+  "records": [
+    {
+      "source_record_id": "AU-R-001477",
+      "address": "11999 Gratiot",
+      "city": "Detroit",
+      "region": "MI",
+      "postal_code": "48213",
+      "latitude": 42.4126510098069,
+      "longitude": -82.9928916569282,
+      "public_source_fields": {
+        "full_address": "11999 Gratiot Ave",
+        "address_type": "Building",
+        "city_data_provider": "City of Detroit",
+        "civic_address_id": 234575,
+        "building_id": 34683
+      }
+    }
+  ],
+  "licence_registry_url": "https://aca-prod.accela.com/MIMM/Cap/CapHome.aspx?module=Adult_Use&TabName=Adult_Use"
+}

@@ -309,11 +309,15 @@ export function extractStoreSourcePayload(source, payload) {
   if (mappingReasons.length > 0) {
     return { extraction_state: "NEEDS_REVIEW", format: input.format, records: [], reasons: mappingReasons };
   }
-  const resolvedRows = applyExactCoordinateAugmentation({
-    source,
-    rows: mappedRows.map((item) => item.row),
-    payload: loadExactCoordinateAugmentation(source),
-  });
+  let resolvedRows = mappedRows.map((item) => item.row);
+  for (const coordinate_augmentation of [source.coordinate_augmentation, ...(source.additional_coordinate_augmentations ?? [])]) {
+    const coordinateSource = { ...source, coordinate_augmentation };
+    resolvedRows = applyExactCoordinateAugmentation({
+      source: coordinateSource,
+      rows: resolvedRows,
+      payload: loadExactCoordinateAugmentation(coordinateSource),
+    });
+  }
   const records = resolvedRows.map((row, index) => normalizeRow(source, row, index));
   const usable = records.filter((record, index) => {
     const raw = resolvedRows[index] || {};

@@ -2168,6 +2168,34 @@
           "longitude": "longitude"
         }
       },
+      "additional_coordinate_augmentations": [
+        {
+          "provider": "PUBLIC_CIVIC_ADDRESS_POINT_V1",
+          "source_snapshot_path": "data/store_truth/source_snapshots/us-mi-cra-current-active-adult-use-retailers-2026-08-14.json",
+          "source_snapshot_sha256": "fd2720ef0de4bafb4e9228b72fdba61d00e009f073924271e67b71b251ea035e",
+          "snapshot_path": "data/store_truth/coordinate_augmentations/mi-cra-detroit-civic-address-2026-12-20.json",
+          "snapshot_sha256": "28c52b67fb6a04d3543ce47d87084ff802fa0cfcdcd5a31c003c724381c91be7",
+          "source_record_id_field": "Record Number",
+          "source_address_parser": "US_COMBINED_STREET_CITY_STATE_ZIP_V1",
+          "source_address_fields": {
+            "combined_address": "Address"
+          },
+          "source_coordinate_fields": {
+            "latitude": "latitude",
+            "longitude": "longitude"
+          },
+          "coordinate_bounds": {
+            "minimum_latitude": 42.25,
+            "maximum_latitude": 42.46,
+            "minimum_longitude": -83.3,
+            "maximum_longitude": -82.9
+          },
+          "required_public_source_fields": {
+            "address_type": "Building",
+            "city_data_provider": "City of Detroit"
+          }
+        }
+      ],
       "store_types": ["ADULT_USE_RETAIL"],
       "source_classification": "OFFICIAL_DELEGATED",
       "official": true,
@@ -2180,7 +2208,12 @@
       "public_field_map": {
         "expiration_date": "Expiration Date",
         "census_benchmark": "census_benchmark",
-        "census_matched_address": "census_matched_address"
+        "census_matched_address": "census_matched_address",
+        "exact_civic_geocoder": "Municipal civic address authority",
+        "exact_civic_geocoder_response_sha256": "SHA-256 of the bounded municipal civic address response",
+        "exact_civic_geocoder_matched_address": "Official municipal civic address",
+        "exact_civic_geocoder_match_precision": "Municipal match precision where published",
+        "exact_civic_geocoder_location_descriptor": "Municipal location descriptor where published"
       },
       "default_fields": {
         "region": "MI",
@@ -3318,6 +3351,39 @@
           "postal_code_published": false
         }
       },
+      "additional_coordinate_augmentations": [
+        {
+          "provider": "PUBLIC_CIVIC_ADDRESS_POINT_V1",
+          "source_snapshot_path": "data/store_truth/source_snapshots/ca-ab-aglc-current-cannabis-retailers-2026-08-15.json",
+          "source_snapshot_sha256": "acafa6ec37e2f4ac51e97bff276eb23dfdd5b3fd17e0e5baa0ed34b41bcb4885",
+          "snapshot_path": "data/store_truth/coordinate_augmentations/ca-ab-aglc-calgary-licensed-premises-2026-12-20.json",
+          "snapshot_sha256": "3de3bf6cfdca472140f33e1bf7a7ee511f9599b6b9c011f535ff564587b060ac",
+          "source_record_id_field": "source_record_id",
+          "source_address_fields": {
+            "address": "address",
+            "city": "city",
+            "region": "region",
+            "postal_code": "postal_code"
+          },
+          "source_coordinate_fields": {
+            "latitude": "latitude",
+            "longitude": "longitude"
+          },
+          "coordinate_bounds": {
+            "minimum_latitude": 50.7,
+            "maximum_latitude": 51.3,
+            "minimum_longitude": -114.4,
+            "maximum_longitude": -113.8
+          },
+          "address_match_policy": "CALGARY_PARCEL_CIVIC_V1",
+          "allow_unpublished_coordinate_postal_code": true,
+          "required_public_source_fields": {
+            "address_type": "Licensed cannabis business location",
+            "city_data_provider": "City of Calgary",
+            "postal_code_published": false
+          }
+        }
+      ],
       "store_types": [
         "ADULT_USE_RETAIL"
       ],
@@ -3371,9 +3437,9 @@
       "public_field_map": {
         "date_issued": "date_issued",
         "online_sales": "online_sales",
-        "exact_civic_geocoder": "City of Calgary Open Data — Parcel Address and lat/long",
-        "exact_civic_geocoder_response_sha256": "SHA-256 of the bounded City of Calgary public Parcel responses",
-        "exact_civic_geocoder_matched_address": "City of Calgary public Parcel civic address",
+        "exact_civic_geocoder": "City of Calgary Open Data — Parcel Address or Calgary Business Licenses",
+        "exact_civic_geocoder_response_sha256": "SHA-256 of the bounded City of Calgary public address response",
+        "exact_civic_geocoder_matched_address": "City of Calgary public civic address",
         "exact_civic_geocoder_match_precision": "City of Calgary public match precision where published",
         "exact_civic_geocoder_location_descriptor": "City of Calgary public location descriptor where published"
       },

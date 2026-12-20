@@ -431,6 +431,11 @@ export function applyExactPublicCivicCoordinateAugmentation({ source, rows, payl
       ...row,
       [latitudeField]: Number(coordinate.latitude),
       [longitudeField]: Number(coordinate.longitude),
+      ...(sourceAddressFields.parser ? {
+        source_street_address: resolvedComponents.address,
+        source_city: resolvedComponents.city,
+        source_postal_code: resolvedComponents.postal_code,
+      } : {}),
       coordinates_source: config.provider === "PUBLIC_CIVIC_ADDRESS_POINT_V1"
         ? "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_POINT"
         : "OFFICIAL_PUBLIC_EXACT_CIVIC_ADDRESS_GEOCODER",

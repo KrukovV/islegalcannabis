@@ -210,7 +210,7 @@ test("truth-map keeps the Canada aggregate through the medium hand-off and prese
     const map = window.__TRUTH_MAP_DEBUG__?.map;
     if (!map?.getLayer("validated-cannabis-store-geo-summaries")) return false;
     return (map?.queryRenderedFeatures({ layers: ["validated-cannabis-store-geo-summaries"] }) || [])
-      .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1825);
+      .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1828);
   }, undefined, { timeout: 20_000 });
 
   const canadaMediumResponse = page.waitForResponse((response) => {
@@ -225,7 +225,7 @@ test("truth-map keeps the Canada aggregate through the medium hand-off and prese
     return {
       fallbackOpacity: map.getPaintProperty("validated-cannabis-store-geo-summaries", "icon-opacity"),
       canadaAggregateStillRendered: (map.queryRenderedFeatures({ layers: ["validated-cannabis-store-geo-summaries"] }) || [])
-        .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1825),
+        .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1828),
     };
   });
   expect(bridgeState.fallbackOpacity).toBe(1);
@@ -244,7 +244,7 @@ test("truth-map keeps the Canada aggregate through the medium hand-off and prese
   const legalClick = await page.evaluate(() => {
     const map = window.__TRUTH_MAP_DEBUG__?.map;
     if (!map) throw new Error("truth_map_missing_for_transparent_aggregate_click");
-    const anchor = map.project([-80.5, 44]);
+    const anchor = map.project([-80.5, 44.5]);
     const rect = map.getCanvas().getBoundingClientRect();
     for (let dx = -40; dx <= 100; dx += 5) for (let dy = -30; dy <= 30; dy += 5) {
       const point: [number, number] = [anchor.x + dx, anchor.y + dy];
@@ -304,7 +304,7 @@ test("truth-map ZoomIn and ZoomOut stay responsive across the Store aggregate bo
       && map.getCanvas().dataset.storeVisibilityLevel === "LOW"
       && map.getPaintProperty("validated-cannabis-store-geo-summaries", "icon-opacity") === 1
       && (map.queryRenderedFeatures({ layers: ["validated-cannabis-store-geo-summaries"] }) || [])
-        .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1825));
+        .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1828));
   }, undefined, { timeout: 20_000 });
 
   const step = async (direction: "in" | "out", expectedLevel: "LOW" | "MEDIUM") => {
@@ -326,7 +326,7 @@ test("truth-map ZoomIn and ZoomOut stay responsive across the Store aggregate bo
       if (level === "LOW") {
         return map.getPaintProperty("validated-cannabis-store-geo-summaries", "icon-opacity") === 1
           && (map.queryRenderedFeatures({ layers: ["validated-cannabis-store-geo-summaries"] }) || [])
-            .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1825);
+            .some((feature) => feature.properties?.geo_id === "CA" && Number(feature.properties?.count) === 1828);
       }
       return JSON.stringify(map.getPaintProperty("validated-cannabis-store-geo-summaries", "icon-opacity")) === '["step",["zoom"],1,5.8,0]'
         && (map.queryRenderedFeatures({ layers: ["validated-cannabis-store-clusters"] }) || []).length > 0;
@@ -491,7 +491,7 @@ test("truth-map declutters global store counts and reaches full local zoom witho
   if (!canadaGeoSummary) throw new Error("truth_map_canada_geo_summary_missing");
   // This is the public count a user sees before z=5.8. The transition below
   // must never make the underlying records disappear through a response cap.
-  expect(canadaGeoSummary.count).toBe(1825);
+  expect(canadaGeoSummary.count).toBe(1828);
 
   // The exact affected examples remain present after separate camera changes.
   // Their stable symbol layout must not depend on unrelated country-label
