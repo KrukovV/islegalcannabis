@@ -6,6 +6,7 @@ import {
   STORE_TYPES,
 } from "./storeTruthPolicy";
 import type { StoreType } from "./storeTruthPolicy";
+import { storeMapExclusionReason } from "./storeMapPolicy.mjs";
 
 export {
   getStoreVisibilityLevel,
@@ -409,6 +410,8 @@ export function validateStoreVisibility(
   const legalGate = resolveCurrentStoreLegalGate(record, canonicalTruth, storeEligibility);
   if (!record.canonical_store_id || !normalizeGeo(record.geo_id)) reasons.push("STORE_ID_OR_GEO_MISSING");
   if (!STORE_TYPES.includes(record.store_type)) reasons.push("STORE_TYPE_INVALID");
+  const mapExclusion = storeMapExclusionReason(record);
+  if (mapExclusion) reasons.push(mapExclusion);
   reasons.push(...validateStoreSource(source));
   if (normalizeGeo(source?.geo_id) !== normalizeGeo(record.geo_id)) reasons.push("STORE_JURISDICTION_AMBIGUOUS");
   if (record.license_status === "REVOKED" || record.license_status === "EXPIRED" || record.license_status === "SUSPENDED") {

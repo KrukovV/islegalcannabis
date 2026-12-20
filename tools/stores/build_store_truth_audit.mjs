@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { storeMapExclusionReason } from "../../apps/web/src/lib/storeMapPolicy.mjs";
 import { activeStoreSourceCollisions, isIndependentlyValidatedStoreSource, isRetainablePendingStoreSource, isValidatedOfficialStoreSource, validatedStoreSourceReasons } from "./store_source_validation.mjs";
 import { hasCircularStoreTruthDependency, resolveCurrentStoreLegalGate } from "./store_legal_gate_revalidation.mjs";
 import { isRetainablePartialRegistrySource, resolveStoreDiscoveryState } from "./store_discovery_state.mjs";
@@ -60,6 +61,8 @@ function validateStore(record, source, canonicalTruth, eligibility) {
   const legalGate = resolveCurrentStoreLegalGate(record, canonicalTruth, eligibility);
   if (!record.canonical_store_id || !record.geo_id) reasons.push("STORE_ID_OR_GEO_MISSING");
   if (!TYPES.has(record.store_type)) reasons.push("STORE_TYPE_INVALID");
+  const mapExclusion = storeMapExclusionReason(record);
+  if (mapExclusion) reasons.push(mapExclusion);
   reasons.push(...validatedStoreSourceReasons(source));
   if (String(source?.geo_id || "").toUpperCase() !== String(record.geo_id || "").toUpperCase()) {
     reasons.push("STORE_JURISDICTION_AMBIGUOUS");

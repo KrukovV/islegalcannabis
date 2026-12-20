@@ -1,8 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { GET } from "./route";
+import { GET as getPublicStores } from "@/app/api/public-map/stores/route";
+import { GET as getPublicStoreSummary } from "@/app/api/public-map/stores/summary/route";
 import { loadCanonicalStoreRecords, loadCanonicalLegalTruthByGeo, loadStoreEligibilityByGeo, loadStoreSources, validateStoreVisibility } from "@/lib/storeTruth";
 
 describe("/api/truth-map/stores", () => {
+  it("retains prescription pharmacies in the registry while excluding them at every public zoom band", async () => {
+    const greekPharmacies = loadCanonicalStoreRecords().filter((record) => (
+      record.geo_id === "GR" && record.store_type === "AUTHORIZED_PHARMACY"
+    ));
+    expect(greekPharmacies).toHaveLength(29);
+
+    const sources = new Map(loadStoreSources().map((source) => [source.source_id, source]));
+    const truth = loadCanonicalLegalTruthByGeo();
+    const eligibility = loadStoreEligibilityByGeo();
+    for (const record of greekPharmacies) {
+      expect(validateStoreVisibility(record, sources.get(record.source_id), truth.get("GR"), eligibility.get("GR")).reasons)
+        .toEqual(["PRESCRIPTION_PHARMACY_EXCLUDED_FROM_MAP"]);
+    }
+    const uruguayPharmacy = loadCanonicalStoreRecords().find((record) => (
+      record.geo_id === "UY" && record.store_type === "AUTHORIZED_PHARMACY" && record.adult_use
+    ));
+    expect(uruguayPharmacy).toBeDefined();
+    const adultUse = validateStoreVisibility(uruguayPharmacy!, sources.get(uruguayPharmacy!.source_id), truth.get("UY"), eligibility.get("UY"));
+    expect(adultUse.visible).toBe(false);
+    expect(adultUse.reasons).toContain("COORDINATES_NOT_STRONG");
+    expect(adultUse.reasons).not.toContain("PRESCRIPTION_PHARMACY_EXCLUDED_FROM_MAP");
+
+    for (const zoom of [8, 12]) {
+      const response = await getPublicStores(new Request(
+        `http://localhost/api/public-map/stores?west=19&south=34&east=30&north=42&zoom=${zoom}&types=AUTHORIZED_PHARMACY,CANNABIS_PHARMACY`,
+      ));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ features: [], meta: { visibleStores: 0 } });
+    }
+    const summary = await (await getPublicStoreSummary()).json();
+    expect(summary.rows).not.toContainEqual(expect.objectContaining({ geo_id: "GR" }));
+    expect(summary.countryRows).not.toContainEqual(expect.objectContaining({ geo_id: "GR" }));
+  });
+
   it("fails malformed viewport queries closed", async () => {
     const response = await GET(new Request("http://localhost/api/truth-map/stores?zoom=10"));
     expect(response.status).toBe(400);

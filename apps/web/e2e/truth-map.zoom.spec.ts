@@ -161,13 +161,15 @@ test("truth-map reloads local Store leaves after an in-place viewport move, incl
       map.easeTo({ center: [23.593064, 38.462504], zoom: 13, duration: 250, essential: true });
     });
   });
-  await greeceResponse;
+  expect(await (await greeceResponse).json()).toMatchObject({
+    features: [],
+    meta: { visibleStores: 0 },
+  });
   await page.waitForFunction((previousQueryId) => {
     const map = window.__TRUTH_MAP_DEBUG__?.map;
     if (!map?.getLayer("validated-cannabis-store-markers")) return false;
     return map.getCanvas().dataset.storeQueryId !== previousQueryId
-      && (map.queryRenderedFeatures({ layers: ["validated-cannabis-store-markers"] }) || [])
-        .some((feature) => feature.properties?.geo_id === "GR");
+      && map.queryRenderedFeatures({ layers: ["validated-cannabis-store-markers"] }).length === 0;
   }, initialQueryId, { timeout: 20_000 });
 
   const wrappedResponse = page.waitForResponse((response) => {
@@ -476,10 +478,11 @@ test("truth-map declutters global store counts and reaches full local zoom witho
   expect(globalStoreState.countrySummaryAboveNativeGeometry).toBe(true);
   expect(globalStoreState.countrySummaryBeforeNativeLabels).toBe(true);
 
-  const greeceCountrySummary = summaryPayload.countryRows.find((row) => row.geo_id === "GR");
+  expect(summaryPayload.countryRows.some((row) => row.geo_id === "GR")).toBe(false);
+  expect(summaryPayload.rows.some((row) => row.geo_id === "GR")).toBe(false);
   const unitedStatesCountrySummary = summaryPayload.countryRows.find((row) => row.geo_id === "US");
   const netherlandsCountrySummary = summaryPayload.countryRows.find((row) => row.geo_id === "NL");
-  if (!greeceCountrySummary || !unitedStatesCountrySummary || !netherlandsCountrySummary) {
+  if (!unitedStatesCountrySummary || !netherlandsCountrySummary) {
     throw new Error("truth_map_country_summary_fixture_missing");
   }
   // The Store Truth registry currently contains 140 visible Netherlands
@@ -496,14 +499,6 @@ test("truth-map declutters global store counts and reaches full local zoom witho
   // The exact affected examples remain present after separate camera changes.
   // Their stable symbol layout must not depend on unrelated country-label
   // collisions or arriving basemap tiles.
-  await gotoReadyTruthMap(page, "/truth-map?qa=1&lat=38.5&lng=23.5&zoom=3.7");
-  await page.waitForFunction(({ geo, count }) => {
-    const map = window.__TRUTH_MAP_DEBUG__?.map;
-    if (!map?.getLayer("validated-cannabis-store-country-summaries")) return false;
-    return (map?.queryRenderedFeatures({ layers: ["validated-cannabis-store-country-summaries"] }) || [])
-      .some((feature) => feature.properties?.geo_id === geo && Number(feature.properties?.count) === count);
-  }, { geo: greeceCountrySummary.geo_id, count: greeceCountrySummary.count }, { timeout: 20_000 });
-
   await gotoReadyTruthMap(page, "/truth-map?qa=1&lat=40&lng=-108&zoom=3.7");
   await page.waitForFunction(({ geo, count }) => {
     const map = window.__TRUTH_MAP_DEBUG__?.map;
@@ -594,7 +589,7 @@ test("truth-map declutters global store counts and reaches full local zoom witho
   // A one-record cluster must transform into the corresponding local leaf at
   // the same coordinate. This protects the hand-off that previously made a
   // visible storefront jump to a grid centre and then disappear behind labels.
-  await gotoReadyTruthMap(page, "/truth-map?qa=1&lat=38.4&lng=23.6&zoom=10.19");
+  await gotoReadyTruthMap(page, "/truth-map?qa=1&lat=44.358828&lng=-70.255438&zoom=10.19");
   await page.waitForFunction(() => {
     const map = window.__TRUTH_MAP_DEBUG__?.map;
     return (map?.queryRenderedFeatures({ layers: ["validated-cannabis-store-clusters"] }) || [])
